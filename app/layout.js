@@ -1,4 +1,12 @@
 import "./globals.css";
+import "@/styles/modals.css";
+import "@/styles/projects.css";
+import "@/styles/project-detail.css";
+import "@/styles/dashboard.css";
+import "@/styles/calendar.css";
+import "@/styles/performance.css";
+import "@/styles/export.css";
+import "@/styles/settings.css";
 
 export const metadata = {
   title: "Winera Order Desk",

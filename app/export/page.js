@@ -1,29 +1,166 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useMemo, useCallback } from "react";
 import Shell from "@/components/Shell";
 import Icon from "@/components/Icon";
 import Toast from "@/components/Toast";
-import { STAGES } from "@/lib/constants";
-import { cur, stateOf, timeline, fd } from "@/lib/helpers";
-import "@/styles/export.css";
+import { STAGES, PRODUCTS, PL, TEAMS, STATE_LABEL, NOTE_TYPES } from "@/lib/constants";
+import {
+  cur,
+  stateOf,
+  timeline,
+  perfOf,
+  progOf,
+  rate,
+  today,
+  fd,
+  fds,
+  fdt,
+  pad,
+  nm,
+  num,
+  taskSort,
+  fieldVal,
+} from "@/lib/helpers";
+
+const EX_SHEETS = [
+  ["projects", "Projects", "One row per project"],
+  ["steps", "Step details", "One row per project and step: dates, signs, details"],
+  ["tasks", "Tasks", "Calendar tasks"],
+  ["activity", "Activity log", "Notes, client updates, every change"],
+  ["files", "Files", "Photos, videos and PDFs uploaded to steps"],
+  ["perf", "Performance", "On-time % by team and by person"],
+  ["users", "Users", "Users, roles and permissions (admins only)"],
+];
+
+const SST = {
+  ontime: "On time",
+  late: "Late",
+  overdue: "Overdue",
+  today: "Due today",
+  due: "Pending",
+  future: "Not started",
+  na: "Not applicable",
+};
+
+// day dates as UTC midnight, so Excel stores the exact day whatever the computer's time zone
+const xd = (s) => {
+  if (!s) return "";
+  const parts = String(s).slice(0, 10).split("-");
+  if (parts.length < 3) return "";
+  const y = parseInt(parts[0], 10);
+  const m = parseInt(parts[1], 10);
+  const d = parseInt(parts[2], 10);
+  if (isNaN(y) || isNaN(m) || isNaN(d)) return "";
+  return new Date(Date.UTC(y, m - 1, d));
+};
+
+const EXC = [
+  ["no", "Order no.", (c) => c.o.orderNo || ""],
+  ["client", "Client", (c) => c.c.name || ""],
+  ["contact", "Contact person", (c) => c.c.contact || ""],
+  ["phone", "Phone", (c) => c.c.phone || ""],
+  ["email", "Email", (c) => c.c.email || ""],
+  ["gst", "GST no.", (c) => c.c.gst || ""],
+  ["billing", "Billing address", (c) => c.c.billing || ""],
+  ["project", "Project / brand", (c) => c.s.project || ""],
+  ["site", "Site address", (c) => c.s.address || ""],
+  ["city", "City", (c) => c.s.city || ""],
+  ["state", "State", (c) => c.s.state || ""],
+  ["area", "Area (sq ft)", (c) => (num(c.s.area) == null ? "" : num(c.s.area))],
+  ["products", "Product lines", (c) => (c.o.products || []).map((p) => PL[p] || p).join(", ")],
+  [
+    "items",
+    "Items",
+    (c) =>
+      (c.o.items || [])
+        .filter((i) => i.name)
+        .map((i) => i.name + (i.qty !== "" && i.qty != null ? " × " + i.qty : ""))
+        .join("; "),
+  ],
+  ["sales", "Sales person", (c) => c.o.salesPerson || ""],
+  ["team", "Project team", (c) => (c.o.team || []).join(", ")],
+  ["status", "Status", (c) => STATE_LABEL[c.x.st] || c.x.st],
+  ["step", "Current step", (c) => (c.x.ci < STAGES.length ? `${c.x.ci + 1}. ${STAGES[c.x.ci].s}` : "Handed over")],
+  [
+    "stepTeam",
+    "Current step team",
+    (c) =>
+      c.x.ci < STAGES.length
+        ? ((c.o.stepTeam || {})[STAGES[c.x.ci].k] || []).join(", ")
+        : "",
+  ],
+  ["stepDue", "Current step due", (c) => (c.r ? xd(c.r.due) : "")],
+  ["late", "Days overdue", (c) => (c.r && c.r.status === "overdue" ? c.r.late : 0)],
+  ["progress", "Progress %", (c) => c.pg.pct],
+  ["done", "Steps done", (c) => c.pg.n],
+  ["ontime", "Steps on time %", (c) => (c.pf.score == null ? "" : c.pf.score)],
+  ["rating", "Rating", (c) => (c.pf.score == null ? "" : c.pf.rating.l)],
+  ["deal", "Deal date", (c) => xd(c.o.dealDate)],
+  ["target", "Target handover", (c) => xd(c.o.handoverBy)],
+  ["planned", "Planned handover", (c) => (c.x.st === "fin" ? "" : xd(c.tl.end))],
+  ["handed", "Handed over on", (c) => xd(((c.o.stages || {}).handover || {}).date)],
+  ["promises", "Promised to client", (c) => c.o.promises || ""],
+  ["files", "Files", (c) => (c.o.files || []).length],
+  ["created", "Created on", (c) => xd(c.o.createdAt ? c.o.createdAt.slice(0, 10) : "")],
+  ["createdBy", "Created by", (c) => nm(c.o.createdBy)],
+];
+
+const EX_PRESETS = [
+  ["all", "Everything"],
+  ["delayed", "Delayed projects"],
+  ["logistics", "Shipping & customs"],
+  ["handover", "Handed over"],
+  ["tasks", "Open tasks"],
+  ["perf", "Team performance"],
+];
+
+function exDefaults() {
+  return {
+    status: "all",
+    prod: "",
+    step: -1,
+    member: "",
+    from: "",
+    to: "",
+    q: "",
+    tasksExtra: true,
+    tFrom: "",
+    tTo: "",
+    tStatus: "all",
+    fname: "",
+    sheets: {
+      projects: true,
+      steps: true,
+      tasks: true,
+      activity: false,
+      files: false,
+      perf: false,
+      users: false,
+    },
+    cols: Object.fromEntries(EXC.map((c) => [c[0], true])),
+    stepSel: Object.fromEntries(STAGES.map((g) => [g.k, true])),
+    preset: "all",
+  };
+}
 
 export default function ExportPage() {
   const [loading, setLoading] = useState(true);
   const [orders, setOrders] = useState([]);
   const [tasks, setTasks] = useState([]);
   const [members, setMembers] = useState({});
-
-  const [sheet, setSheet] = useState("projects"); // "projects" | "timeline" | "tasks"
-  const [statusFilter, setStatusFilter] = useState("all");
+  const [config, setConfig] = useState(null);
+  const [ex, setEx] = useState(exDefaults);
+  const [downloading, setDownloading] = useState(false);
   const [toast, setToast] = useState({ message: "", visible: false });
+
+  const currentUser = { id: "m0", name: "You (Main admin)", role: "Main admin" };
+  const isAdmin = true;
 
   const showToast = (message) => {
     setToast({ message, visible: true });
     setTimeout(() => setToast({ message: "", visible: false }), 4000);
   };
-
-  const currentUser = { id: "m0", name: "You (Main admin)", role: "Main admin" };
 
   const loadData = useCallback(async () => {
     try {
@@ -33,6 +170,7 @@ export default function ExportPage() {
         fetch("/api/members").then((r) => r.json()).catch(() => ({})),
       ]);
       setOrders(Object.values(resO.orders || resO || {}));
+      setConfig(resO.config || {});
       setTasks(Object.values(resT || {}));
       setMembers(resM || {});
     } catch {
@@ -46,296 +184,976 @@ export default function ExportPage() {
     loadData();
   }, [loadData]);
 
-  const filteredOrders = orders.filter((o) => {
-    const st = stateOf(o);
-    if (statusFilter === "open") return st !== "can" && st !== "fin";
-    if (statusFilter === "fin") return st === "fin";
-    if (statusFilter === "od") return st === "od";
-    return true;
-  });
+  const activeMembersList = useMemo(() => {
+    return Object.values(members).filter((m) => m && m.active !== false);
+  }, [members]);
 
-  // Export to CSV generator
-  const handleDownload = () => {
-    let csvContent = "";
-    let filename = "";
+  const memberName = useCallback(
+    (id) => {
+      if (!id) return "";
+      return members[id]?.name || nm(id);
+    },
+    [members]
+  );
 
-    if (sheet === "projects") {
-      filename = `winera-projects-${new Date().toISOString().slice(0, 10)}.csv`;
-      const headers = [
-        "Order No",
-        "Client Name",
-        "Project Name",
-        "City",
-        "State",
-        "Deal Date",
-        "Target Handover",
-        "Sales Person",
-        "Status",
-        "Current Step",
-      ];
-      const rows = filteredOrders.map((o) => {
-        const c = o.client || {};
-        const s = o.site || {};
-        const ci = cur(o);
-        const stepName = ci < STAGES.length ? STAGES[ci].s : "Handed over";
-        return [
-          o.orderNo,
-          `"${(c.name || "").replace(/"/g, '""')}"`,
-          `"${(s.project || "").replace(/"/g, '""')}"`,
-          `"${(s.city || "").replace(/"/g, '""')}"`,
-          `"${(s.state || "").replace(/"/g, '""')}"`,
-          o.dealDate || "",
-          o.handoverBy || "",
-          `"${(o.salesPerson || "").replace(/"/g, '""')}"`,
-          stateOf(o),
-          `"${stepName}"`,
-        ].join(",");
+  const applyPreset = (presetKey) => {
+    const e = exDefaults();
+    const only = (obj, keys) => {
+      Object.keys(obj).forEach((k) => {
+        obj[k] = keys.indexOf(k) >= 0;
       });
-      csvContent = [headers.join(","), ...rows].join("\n");
-    } else if (sheet === "timeline") {
-      filename = `winera-timeline-steps-${new Date().toISOString().slice(0, 10)}.csv`;
-      const headers = [
-        "Order No",
+    };
+
+    if (presetKey === "all") {
+      Object.keys(e.sheets).forEach((k) => {
+        e.sheets[k] = k !== "users" || isAdmin;
+      });
+    } else if (presetKey === "delayed") {
+      e.status = "od";
+      only(e.sheets, ["projects", "tasks"]);
+      only(e.cols, [
+        "no",
+        "client",
+        "city",
+        "phone",
+        "sales",
+        "team",
+        "status",
+        "step",
+        "stepTeam",
+        "stepDue",
+        "late",
+        "progress",
+        "target",
+        "planned",
+      ]);
+    } else if (presetKey === "logistics") {
+      e.status = "open";
+      only(e.sheets, ["projects", "steps"]);
+      only(e.cols, ["no", "client", "city", "state", "products", "step", "stepDue", "late", "planned"]);
+      only(e.stepSel, ["shipped", "customs", "warehouse", "dispatch"]);
+    } else if (presetKey === "handover") {
+      e.status = "fin";
+      only(e.sheets, ["projects", "files"]);
+      only(e.cols, [
+        "no",
+        "client",
+        "project",
+        "city",
+        "products",
+        "sales",
+        "team",
+        "deal",
+        "target",
+        "handed",
+        "ontime",
+        "rating",
+        "files",
+      ]);
+    } else if (presetKey === "tasks") {
+      only(e.sheets, ["tasks"]);
+      e.tStatus = "open";
+    } else if (presetKey === "perf") {
+      only(e.sheets, ["perf", "projects"]);
+      only(e.cols, ["no", "client", "status", "progress", "done", "ontime", "rating"]);
+    }
+    e.preset = presetKey;
+    setEx(e);
+  };
+
+  const resetAll = () => {
+    setEx(exDefaults());
+  };
+
+  // Filter orders matching form controls
+  const filteredOrders = useMemo(() => {
+    const q = (ex.q || "").trim().toLowerCase();
+    return orders
+      .map((o) => ({
+        id: o.id || o.orderId,
+        o,
+        ci: cur(o),
+        st: stateOf(o, config),
+      }))
+      .filter((x) => {
+        // Status filter
+        if (ex.status === "open" && (x.st === "can" || x.st === "fin")) return false;
+        if (ex.status !== "all" && ex.status !== "open" && x.st !== ex.status) return false;
+
+        // Product line filter
+        if (ex.prod && (x.o.products || []).indexOf(ex.prod) < 0) return false;
+
+        // Step filter
+        if (ex.step >= 0 && x.ci !== ex.step) return false;
+
+        // Member filter
+        if (ex.member) {
+          const inTeam = (x.o.team || []).indexOf(ex.member) >= 0;
+          const inStepTeam = Object.values(x.o.stepTeam || {}).some(
+            (arr) => (arr || []).indexOf(ex.member) >= 0
+          );
+          if (!inTeam && !inStepTeam) return false;
+        }
+
+        // Deal date range
+        if (ex.from && (x.o.dealDate || "") < ex.from) return false;
+        if (ex.to && (x.o.dealDate || "") > ex.to) return false;
+
+        // Search text
+        if (q) {
+          const hay = [
+            x.o.orderNo,
+            (x.o.client || {}).name,
+            (x.o.site || {}).city,
+            (x.o.site || {}).project,
+            x.o.salesPerson,
+          ]
+            .filter(Boolean)
+            .join(" ")
+            .toLowerCase();
+          if (hay.indexOf(q) < 0) return false;
+        }
+
+        return true;
+      })
+      .sort((a, b) => String(a.o.orderNo || "").localeCompare(String(b.o.orderNo || "")));
+  }, [orders, config, ex.status, ex.prod, ex.step, ex.member, ex.from, ex.to, ex.q]);
+
+  const orderSet = useMemo(() => new Set(filteredOrders.map((x) => x.id)), [filteredOrders]);
+
+  // Tasks matching filter
+  const filteredTasks = useMemo(() => {
+    const td = today();
+    return tasks
+      .filter((t) => {
+        if (t.projectId) {
+          if (!orderSet.has(t.projectId)) return false;
+        } else if (!ex.tasksExtra) {
+          return false;
+        }
+        if (ex.tFrom && t.date < ex.tFrom) return false;
+        if (ex.tTo && t.date > ex.tTo) return false;
+        if (ex.tStatus === "open" && t.done) return false;
+        if (ex.tStatus === "done" && !t.done) return false;
+        if (ex.tStatus === "overdue" && (t.done || t.date >= td)) return false;
+        return true;
+      })
+      .sort(taskSort);
+  }, [tasks, orderSet, ex.tasksExtra, ex.tFrom, ex.tTo, ex.tStatus]);
+
+  // Build sheets data
+  const builtSheets = useMemo(() => {
+    const sheets = [];
+    const N = STAGES.length;
+
+    // 1. Projects Sheet
+    if (ex.sheets.projects) {
+      const activeCols = EXC.filter((c) => ex.cols[c[0]]);
+      const head = activeCols.map((c) => c[1]);
+      const rows = filteredOrders.map((x) => {
+        const tl = timeline(x.o, config);
+        const cx = {
+          x,
+          id: x.id,
+          o: x.o,
+          c: x.o.client || {},
+          s: x.o.site || {},
+          tl,
+          pf: perfOf(tl),
+          pg: progOf(x.o),
+          r: x.ci < N && x.st !== "can" ? tl.steps[x.ci] : null,
+        };
+        return activeCols.map((c) => c[2](cx));
+      });
+      sheets.push({ name: "Projects", head, rows });
+    }
+
+    // 2. Step Details Sheet
+    if (ex.sheets.steps) {
+      const sel = STAGES.filter((g) => ex.stepSel[g.k]);
+      const sep = sel.length <= 3;
+      const fcols = sep ? sel.flatMap((g) => g.f.map((fl) => ({ g, fl }))) : [];
+      const head = [
+        "Order no.",
         "Client",
-        "Step Number",
-        "Step Name",
+        "Step no.",
+        "Step",
         "Team",
-        "Allowed Days",
+        "Allowed days",
+        "Started",
+        "Due",
+        "Done on",
         "Status",
-        "Due Date",
-        "Signed Date",
-        "Signed By",
-      ];
+        "Days late",
+        "Signed by",
+        "Signed at",
+        "Step team",
+      ]
+        .concat(sep ? fcols.map((f) => (sel.length > 1 ? f.g.s + ": " : "") + f.fl.l) : ["Details"])
+        .concat(["Remarks", "Files"]);
+
       const rows = [];
-      filteredOrders.forEach((o) => {
-        const tl = timeline(o);
-        const st = o.stages || {};
-        tl.steps.forEach((r, idx) => {
-          const g = STAGES[idx];
-          const sig = st[g.k] || {};
+      filteredOrders.forEach((x) => {
+        const tl = timeline(x.o, config);
+        const st = x.o.stages || {};
+        sel.forEach((g) => {
+          const i = STAGES.indexOf(g);
+          const r = tl.steps[i];
+          const d = st[g.k] || {};
+          const done = d.st === "done" || d.st === "na";
+          const det = sep
+            ? fcols.map((f) => (f.g.k === g.k ? fieldVal(f.fl, (d.f || {})[f.fl.k]) : ""))
+            : [
+                g.f
+                  .map((fl) => {
+                    const v = fieldVal(fl, (d.f || {})[fl.k]);
+                    return v ? fl.l + ": " + v : "";
+                  })
+                  .filter(Boolean)
+                  .join("; "),
+              ];
+          const stepTeamStr = ((x.o.stepTeam || {})[g.k] || []).map(memberName).join(", ");
           rows.push(
             [
-              o.orderNo,
-              `"${(o.client?.name || "").replace(/"/g, '""')}"`,
-              idx + 1,
-              `"${g.s}"`,
+              x.o.orderNo || "",
+              (x.o.client || {}).name || "",
+              i + 1,
+              g.t,
               g.team,
-              tl.plan[idx],
-              r.status,
-              r.due || "",
-              sig.date || "",
-              `"${sig.by || ""}"`,
-            ].join(",")
+              r.status === "na" ? "" : r.days,
+              r.status === "future" || r.status === "na" ? "" : xd(r.start),
+              xd(r.due),
+              done ? xd(d.date) : "",
+              SST[r.status] || "",
+              r.status === "late" || r.status === "overdue" ? r.late : 0,
+              done && d.by ? nm(d.by) : "",
+              done && d.at ? fdt(d.at) : "",
+              stepTeamStr,
+            ]
+              .concat(det)
+              .concat([d.note || "", (x.o.files || []).filter((f) => f.step === g.k).length])
           );
         });
       });
-      csvContent = [headers.join(","), ...rows].join("\n");
-    } else {
-      filename = `winera-tasks-${new Date().toISOString().slice(0, 10)}.csv`;
-      const headers = [
-        "Task ID",
-        "Title",
-        "Date",
-        "Time",
-        "Project ID",
-        "Assignees",
-        "Done",
-      ];
-      const rows = tasks.map((t) => [
-        t.taskId || t.id,
-        `"${(t.title || "").replace(/"/g, '""')}"`,
-        t.date || "",
-        t.time || "",
-        t.projectId || "",
-        `"${(t.assignees || []).join("; ")}"`,
-        t.done ? "Yes" : "No",
-      ]);
-      csvContent = [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");
+      sheets.push({ name: "Step details", head, rows });
     }
 
-    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.setAttribute("href", url);
-    link.setAttribute("download", filename);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    showToast(`Downloaded ${filename}`);
+    // 3. Tasks Sheet
+    if (ex.sheets.tasks) {
+      const head = [
+        "Date",
+        "Time",
+        "Task",
+        "Order no.",
+        "Client",
+        "Step",
+        "Assigned to",
+        "Status",
+        "Done by",
+        "Done at",
+        "Notes",
+        "Created by",
+      ];
+      const rows = filteredTasks.map((t) => {
+        const o = t.projectId ? orders.find((ord) => ord.id === t.projectId || ord.orderId === t.projectId) : null;
+        const g = t.step ? STAGES.find((st) => st.k === t.step) : null;
+        return [
+          xd(t.date),
+          t.time || "",
+          t.title || "",
+          o ? o.orderNo || "" : "Additional task",
+          o ? (o.client || {}).name || "" : "",
+          g ? g.s : "",
+          (t.assignees || []).map(memberName).join(", "),
+          t.done ? "Done" : t.date < today() ? "Overdue" : "Open",
+          t.done ? nm(t.doneBy) : "",
+          t.done ? fdt(t.doneAt) : "",
+          t.note || "",
+          nm(t.createdBy),
+        ];
+      });
+      sheets.push({ name: "Tasks", head, rows });
+    }
+
+    // 4. Files Sheet
+    if (ex.sheets.files) {
+      const head = [
+        "Order no.",
+        "Client",
+        "Step",
+        "File name",
+        "Type",
+        "Size (KB)",
+        "Uploaded by",
+        "Uploaded at",
+        "Link",
+      ];
+      const rows = [];
+      filteredOrders.forEach((x) => {
+        (x.o.files || []).forEach((m) => {
+          const g = STAGES.find((st) => st.k === m.step);
+          rows.push([
+            x.o.orderNo || "",
+            (x.o.client || {}).name || "",
+            g ? `${STAGES.indexOf(g) + 1}. ${g.s}` : "",
+            m.name || "File",
+            m.type || "",
+            Math.round((m.size || 0) / 1024),
+            nm(m.by),
+            fdt(m.at),
+            m.url || "",
+          ]);
+        });
+      });
+      sheets.push({ name: "Files", head, rows });
+    }
+
+    // 5. Performance Sheet
+    if (ex.sheets.perf) {
+      const T = {};
+      const P = {};
+      const add = (M, k) => (M[k] = M[k] || { done: 0, ok: 0, late: 0, lateDays: 0, od: 0 });
+      filteredOrders.forEach((x) => {
+        if (x.st === "can") return;
+        timeline(x.o, config).steps.forEach((r) => {
+          const g = STAGES[r.i];
+          if (!g) return;
+          const d = (x.o.stages || {})[g.k];
+          if (r.status === "ontime" || r.status === "late") {
+            [add(T, g.team), add(P, (d && d.by) || "")].forEach((a) => {
+              a.done++;
+              if (r.status === "ontime") a.ok++;
+              else {
+                a.late++;
+                a.lateDays += r.late;
+              }
+            });
+          } else if (r.status === "overdue") {
+            add(T, g.team).od++;
+          }
+        });
+      });
+
+      const makeRow = (k, a, isT) => {
+        const ev = a.done + (isT ? a.od : 0);
+        const sc = ev ? Math.round((a.ok / ev) * 100) : "";
+        return [
+          isT ? k : nm(k),
+          a.done,
+          a.ok,
+          a.late,
+          a.late ? +(a.lateDays / a.late).toFixed(1) : "",
+          isT ? a.od : "",
+          sc,
+          sc === "" ? "" : rate(sc).l,
+        ];
+      };
+
+      const head = ["Name", "Steps done", "On time", "Late", "Avg delay (days)", "Overdue now", "On-time %", "Rating"];
+      const teamRows = TEAMS.map((t) => makeRow(t, add(T, t), true));
+      const personRows = Object.entries(P)
+        .sort((a, b) => b[1].done - a[1].done)
+        .map(([k, a]) => makeRow(k, a, false));
+
+      sheets.push({ name: "Team performance", head, rows: teamRows });
+      sheets.push({ name: "Person performance", head, rows: personRows });
+    }
+
+    // 6. Users Sheet
+    if (ex.sheets.users && isAdmin) {
+      const head = [
+        "Name",
+        "Role",
+        "Department",
+        "Phone",
+        "Email",
+        "Active",
+      ];
+      const rows = Object.values(members).map((m) => [
+        m.name || "",
+        m.role || "Member",
+        m.team || "",
+        m.phone || "",
+        m.email || "",
+        m.active === false ? "No" : "Yes",
+      ]);
+      sheets.push({ name: "Users", head, rows });
+    }
+
+    return sheets;
+  }, [ex.sheets, ex.cols, ex.stepSel, filteredOrders, filteredTasks, orders, config, memberName, isAdmin, members]);
+
+  // Load external XLSX CDN
+  const loadXLSX = () => {
+    if (typeof window !== "undefined" && window.XLSX) {
+      return Promise.resolve(window.XLSX);
+    }
+    return new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      script.src = "https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js";
+      script.onload = () => resolve(window.XLSX);
+      script.onerror = () => reject(new Error("Failed to load xlsx library"));
+      document.head.appendChild(script);
+    });
   };
+
+  // Download Excel Workbook
+  const handleDownload = async () => {
+    setDownloading(true);
+    const fname =
+      ((ex.fname || "").trim() || "Winera-report-" + today())
+        .replace(/[^A-Za-z0-9 _.-]+/g, "-")
+        .replace(/\.xlsx$/i, "") + ".xlsx";
+
+    try {
+      const XLSX = await loadXLSX();
+      const wb = XLSX.utils.book_new();
+
+      // Report Info Sheet
+      const statusLabel =
+        { all: "All", open: "Open", od: "Delayed", hold: "On hold", fin: "Handed over", can: "Cancelled" }[
+          ex.status
+        ] || "All";
+      const info = [
+        ["Winera Order Desk · export"],
+        [],
+        ["Exported on", fdt(new Date().toISOString())],
+        ["Exported by", currentUser.name],
+        [],
+        ["Filters"],
+        ["Status", statusLabel],
+        ["Product line", ex.prod ? PL[ex.prod] || ex.prod : "All"],
+        ["Current step", ex.step >= 0 ? `${ex.step + 1}. ${STAGES[ex.step].s}` : "Any"],
+        ["Team member", ex.member ? memberName(ex.member) : "Anyone"],
+        ["Deal date", (ex.from ? fd(ex.from) : "any") + " to " + (ex.to ? fd(ex.to) : "any")],
+        ["Search", ex.q || "—"],
+        [],
+        ["Sheet", "Rows"],
+      ].concat(builtSheets.map((s) => [s.name, s.rows.length]));
+
+      const wi = XLSX.utils.aoa_to_sheet(info);
+      wi["!cols"] = [{ wch: 18 }, { wch: 42 }];
+      XLSX.utils.book_append_sheet(wb, wi, "Report info");
+
+      // Append each data sheet
+      builtSheets.forEach((s) => {
+        const EPOCH = Date.UTC(1899, 11, 30);
+        const dcells = [];
+        const rows = s.rows.map((r, ri) =>
+          r.map((v, ci) => {
+            if (v instanceof Date) {
+              dcells.push([ri + 1, ci]);
+              return Math.round((v.getTime() - EPOCH) / 864e5);
+            }
+            return v;
+          })
+        );
+        const ws = XLSX.utils.aoa_to_sheet([s.head].concat(rows));
+        dcells.forEach(([r, c]) => {
+          const cell = ws[XLSX.utils.encode_cell({ r, c })];
+          if (cell) {
+            cell.t = "n";
+            cell.z = "dd-mmm-yyyy";
+          }
+        });
+        ws["!cols"] = s.head.map((h, i) => {
+          let w = String(h).length;
+          s.rows.slice(0, 300).forEach((r) => {
+            const v = r[i];
+            const l = v instanceof Date ? 11 : String(v == null ? "" : v).length;
+            if (l > w) w = l;
+          });
+          return { wch: Math.min(50, Math.max(8, w + 2)) };
+        });
+        if (s.rows.length) {
+          ws["!autofilter"] = { ref: ws["!ref"] };
+        }
+        XLSX.utils.book_append_sheet(wb, ws, s.name.slice(0, 31));
+      });
+
+      // Write array buffer and trigger download
+      const buf = XLSX.write(wb, { bookType: "xlsx", type: "array" });
+      const blob = new Blob([buf], {
+        type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = fname;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+
+      showToast(`Excel file saved: ${fname}`);
+    } catch (err) {
+      console.error(err);
+      showToast("Couldn't create the Excel file. Please try again.");
+    } finally {
+      setDownloading(false);
+    }
+  };
+
+  const previewSheet = builtSheets[0];
 
   return (
     <Shell currentUser={currentUser}>
-      <div>
-        {/* Head */}
-        <div className="phead">
-          <div className="ph-l">
-            <span className="eyebrow">Data export</span>
-            <h1>Export Records</h1>
-            <p className="sub">
-              Download clean CSV spreadsheets for reports, auditing, and client reviews.
-            </p>
+      {toast.visible && <Toast message={toast.message} onClose={() => setToast({ visible: false })} />}
+
+      {/* Page Header */}
+      <div className="phead">
+        <div className="ph-l">
+          <span className="eyebrow">Reports</span>
+          <h1>Export to Excel</h1>
+          <p className="sub">
+            Choose the projects, sheets and columns you need, then download one Excel file. Quick reports fill the
+            choices for you.
+          </p>
+          <div className="frow">
+            {EX_PRESETS.map(([k, label]) => (
+              <button
+                key={k}
+                type="button"
+                className={`btn ${ex.preset === k ? "on" : ""}`}
+                onClick={() => applyPreset(k)}
+                aria-pressed={ex.preset === k}
+              >
+                {label}
+              </button>
+            ))}
+            <button type="button" className="btn" onClick={resetAll}>
+              Reset
+            </button>
           </div>
         </div>
 
-        {/* Export Grid: Main Preview (Left) + Options Card (Right) */}
-        <div className="exgrid">
-          {/* Preview Card */}
-          <div className="card">
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
-              <h3 style={{ fontSize: 16, fontWeight: 700 }}>
-                Data Preview ({sheet === "tasks" ? tasks.length : filteredOrders.length} records)
-              </h3>
-              <button
-                type="button"
-                className="btn dark"
-                onClick={handleDownload}
-              >
-                <Icon name="download" size={16} /> Download CSV
-              </button>
-            </div>
-
-            <div style={{ overflowX: "auto" }}>
-              {sheet === "projects" ? (
-                <table className="dtable xs">
-                  <thead>
-                    <tr>
-                      <th>Order No</th>
-                      <th>Client</th>
-                      <th>Project</th>
-                      <th>City</th>
-                      <th>Deal Date</th>
-                      <th>Handover</th>
-                      <th>Status</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filteredOrders.map((o) => (
-                      <tr key={o.id || o.orderId}>
-                        <td><b>{o.orderNo}</b></td>
-                        <td>{o.client?.name || "—"}</td>
-                        <td>{o.site?.project || "—"}</td>
-                        <td>{o.site?.city || "—"}</td>
-                        <td>{o.dealDate ? fd(o.dealDate) : "—"}</td>
-                        <td>{o.handoverBy ? fd(o.handoverBy) : "—"}</td>
-                        <td>
-                          <span className="chip sm">{stateOf(o)}</span>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              ) : sheet === "timeline" ? (
-                <table className="dtable xs">
-                  <thead>
-                    <tr>
-                      <th>Order No</th>
-                      <th>Step</th>
-                      <th>Team</th>
-                      <th>Days</th>
-                      <th>Status</th>
-                      <th>Due Date</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filteredOrders.slice(0, 15).map((o) => {
-                      const tl = timeline(o);
-                      const ci = cur(o);
-                      const r = tl.steps[Math.min(ci, STAGES.length - 1)];
-                      const g = STAGES[Math.min(ci, STAGES.length - 1)];
-                      return (
-                        <tr key={o.id || o.orderId}>
-                          <td><b>{o.orderNo}</b></td>
-                          <td>Step {ci + 1}: {g.s}</td>
-                          <td>{g.team}</td>
-                          <td>{tl.plan[Math.min(ci, STAGES.length - 1)]}d</td>
-                          <td>{r.status}</td>
-                          <td>{r.due ? fd(r.due) : "—"}</td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              ) : (
-                <table className="dtable xs">
-                  <thead>
-                    <tr>
-                      <th>Task Title</th>
-                      <th>Date</th>
-                      <th>Time</th>
-                      <th>Project</th>
-                      <th>Assignees</th>
-                      <th>Done</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {tasks.map((t) => (
-                      <tr key={t.taskId || t.id}>
-                        <td><b>{t.title}</b></td>
-                        <td>{t.date ? fd(t.date) : "—"}</td>
-                        <td>{t.time || "—"}</td>
-                        <td>{t.projectId || "General"}</td>
-                        <td>{(t.assignees || []).join(", ") || "—"}</td>
-                        <td>{t.done ? "Yes" : "No"}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              )}
-            </div>
+        <div className="stats">
+          <div className="stat">
+            <span>Projects</span>
+            <b>{filteredOrders.length}</b>
           </div>
+          {builtSheets
+            .filter((s) => s.name !== "Projects")
+            .slice(0, 2)
+            .map((s) => (
+              <div key={s.name} className="stat">
+                <span>{s.name}</span>
+                <b>{s.rows.length}</b>
+              </div>
+            ))}
+        </div>
+      </div>
 
-          {/* Options Sidebar */}
-          <aside className="card">
-            <h3 style={{ fontSize: 16, fontWeight: 700, marginBottom: 14 }}>
-              Export Options
-            </h3>
-
-            <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-              <label className="f">
-                Select dataset
+      {/* Main Grid: Left Controls & Right Summary */}
+      <div className="exgrid">
+        <div>
+          {/* Card: Which Projects */}
+          <section className="card">
+            <h4>Which projects</h4>
+            <div className="g3">
+              <label className="f" htmlFor="ex-status">
+                Status
                 <select
+                  id="ex-status"
                   className="selp wide"
-                  value={sheet}
-                  onChange={(e) => setSheet(e.target.value)}
+                  value={ex.status}
+                  onChange={(e) => setEx((prev) => ({ ...prev, status: e.target.value, preset: "" }))}
                 >
-                  <option value="projects">Projects Overview</option>
-                  <option value="timeline">10-Step Timeline &amp; Signatures</option>
-                  <option value="tasks">Tasks &amp; Assignments</option>
+                  <option value="all">All projects</option>
+                  <option value="open">Open</option>
+                  <option value="od">Delayed</option>
+                  <option value="hold">On hold</option>
+                  <option value="fin">Handed over</option>
+                  <option value="can">Cancelled</option>
                 </select>
               </label>
 
-              {sheet !== "tasks" && (
-                <label className="f">
-                  Filter status
-                  <select
-                    className="selp wide"
-                    value={statusFilter}
-                    onChange={(e) => setStatusFilter(e.target.value)}
-                  >
-                    <option value="all">All projects</option>
-                    <option value="open">Open projects only</option>
-                    <option value="od">Delayed projects only</option>
-                    <option value="fin">Completed / Handed over</option>
-                  </select>
-                </label>
-              )}
-
-              <div style={{ marginTop: 8 }}>
-                <button
-                  type="button"
-                  className="btn dark"
-                  style={{ width: "100%", justifyContent: "center" }}
-                  onClick={handleDownload}
+              <label className="f" htmlFor="ex-prod">
+                Product line
+                <select
+                  id="ex-prod"
+                  className="selp wide"
+                  value={ex.prod}
+                  onChange={(e) => setEx((prev) => ({ ...prev, prod: e.target.value, preset: "" }))}
                 >
-                  <Icon name="download" size={16} /> Download .CSV File
-                </button>
-              </div>
+                  <option value="">All product lines</option>
+                  {PRODUCTS.map((p) => (
+                    <option key={p.k} value={p.k}>
+                      {p.l}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="f" htmlFor="ex-step">
+                Current step
+                <select
+                  id="ex-step"
+                  className="selp wide"
+                  value={ex.step}
+                  onChange={(e) => setEx((prev) => ({ ...prev, step: Number(e.target.value), preset: "" }))}
+                >
+                  <option value="-1">Any step</option>
+                  {STAGES.map((g, i) => (
+                    <option key={g.k} value={i}>
+                      {i + 1}. {g.s}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="f" htmlFor="ex-member">
+                Team member
+                <select
+                  id="ex-member"
+                  className="selp wide"
+                  value={ex.member}
+                  onChange={(e) => setEx((prev) => ({ ...prev, member: e.target.value, preset: "" }))}
+                >
+                  <option value="">Anyone</option>
+                  {activeMembersList.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="f" htmlFor="ex-from">
+                Deal date from
+                <input
+                  id="ex-from"
+                  type="date"
+                  value={ex.from}
+                  onChange={(e) => setEx((prev) => ({ ...prev, from: e.target.value, preset: "" }))}
+                />
+              </label>
+
+              <label className="f" htmlFor="ex-to">
+                Deal date to
+                <input
+                  id="ex-to"
+                  type="date"
+                  value={ex.to}
+                  onChange={(e) => setEx((prev) => ({ ...prev, to: e.target.value, preset: "" }))}
+                />
+              </label>
             </div>
-          </aside>
+
+            <label className="f" htmlFor="ex-q" style={{ marginTop: "12px" }}>
+              Search (client, city, order no., sales person)
+              <input
+                id="ex-q"
+                type="search"
+                placeholder="Type to filter"
+                value={ex.q}
+                onChange={(e) => setEx((prev) => ({ ...prev, q: e.target.value, preset: "" }))}
+              />
+            </label>
+          </section>
+
+          {/* Card: Sheets in the file */}
+          <section className="card">
+            <h4>Sheets in the file</h4>
+            <div className="cbx-grid">
+              {EX_SHEETS.filter((s) => s[0] !== "users" || isAdmin).map(([key, label, desc]) => (
+                <label key={key} className="cbx">
+                  <input
+                    type="checkbox"
+                    checked={!!ex.sheets[key]}
+                    onChange={(e) =>
+                      setEx((prev) => ({
+                        ...prev,
+                        sheets: { ...prev.sheets, [key]: e.target.checked },
+                        preset: "",
+                      }))
+                    }
+                  />
+                  <span>
+                    {label}
+                    <small>{desc}</small>
+                  </span>
+                </label>
+              ))}
+            </div>
+
+            {/* Sub-section: Projects Sheet Columns */}
+            {ex.sheets.projects && (
+              <>
+                <div className="sub2" style={{ display: "flex", justifyContent: "space-between", gap: "8px" }}>
+                  <span>
+                    Projects sheet: columns ({EXC.filter((c) => ex.cols[c[0]]).length} of {EXC.length})
+                  </span>
+                  <span>
+                    <button
+                      type="button"
+                      className="linkbtn"
+                      onClick={() =>
+                        setEx((prev) => ({
+                          ...prev,
+                          cols: Object.fromEntries(EXC.map((c) => [c[0], true])),
+                          preset: "",
+                        }))
+                      }
+                    >
+                      All
+                    </button>{" "}
+                    ·{" "}
+                    <button
+                      type="button"
+                      className="linkbtn"
+                      onClick={() =>
+                        setEx((prev) => ({
+                          ...prev,
+                          cols: Object.fromEntries(EXC.map((c) => [c[0], false])),
+                          preset: "",
+                        }))
+                      }
+                    >
+                      None
+                    </button>
+                  </span>
+                </div>
+                <div className="cbx-grid tight">
+                  {EXC.map(([key, colLabel]) => (
+                    <label key={key} className="cbx">
+                      <input
+                        type="checkbox"
+                        checked={!!ex.cols[key]}
+                        onChange={(e) =>
+                          setEx((prev) => ({
+                            ...prev,
+                            cols: { ...prev.cols, [key]: e.target.checked },
+                            preset: "",
+                          }))
+                        }
+                      />
+                      <span>{colLabel}</span>
+                    </label>
+                  ))}
+                </div>
+              </>
+            )}
+
+            {/* Sub-section: Step Details Sheet */}
+            {ex.sheets.steps && (
+              <>
+                <div
+                  className="sub2"
+                  style={{ display: "flex", justifyContent: "space-between", gap: "8px", marginTop: "16px" }}
+                >
+                  <span>Step details sheet: steps</span>
+                  <span>
+                    <button
+                      type="button"
+                      className="linkbtn"
+                      onClick={() =>
+                        setEx((prev) => ({
+                          ...prev,
+                          stepSel: Object.fromEntries(STAGES.map((g) => [g.k, true])),
+                          preset: "",
+                        }))
+                      }
+                    >
+                      All
+                    </button>{" "}
+                    ·{" "}
+                    <button
+                      type="button"
+                      className="linkbtn"
+                      onClick={() =>
+                        setEx((prev) => ({
+                          ...prev,
+                          stepSel: Object.fromEntries(STAGES.map((g) => [g.k, false])),
+                          preset: "",
+                        }))
+                      }
+                    >
+                      None
+                    </button>
+                  </span>
+                </div>
+                <div className="cbx-grid tight">
+                  {STAGES.map((g, i) => (
+                    <label key={g.k} className="cbx">
+                      <input
+                        type="checkbox"
+                        checked={!!ex.stepSel[g.k]}
+                        onChange={(e) =>
+                          setEx((prev) => ({
+                            ...prev,
+                            stepSel: { ...prev.stepSel, [g.k]: e.target.checked },
+                            preset: "",
+                          }))
+                        }
+                      />
+                      <span>
+                        {pad(i + 1, 2)} · {g.s}
+                      </span>
+                    </label>
+                  ))}
+                </div>
+                <p className="hint" style={{ marginTop: "6px" }}>
+                  Pick up to 3 steps to get each detail (for example BL no., ETA, Bill of entry no.) in its own column.
+                </p>
+              </>
+            )}
+
+            {/* Sub-section: Tasks Sheet */}
+            {ex.sheets.tasks && (
+              <>
+                <div className="sub2" style={{ marginTop: "16px" }}>
+                  Tasks sheet
+                </div>
+                <div className="g3">
+                  <label className="f" htmlFor="ex-tStatus">
+                    Task status
+                    <select
+                      id="ex-tStatus"
+                      className="selp wide"
+                      value={ex.tStatus}
+                      onChange={(e) => setEx((prev) => ({ ...prev, tStatus: e.target.value, preset: "" }))}
+                    >
+                      <option value="all">All tasks</option>
+                      <option value="open">Open</option>
+                      <option value="overdue">Overdue</option>
+                      <option value="done">Done</option>
+                    </select>
+                  </label>
+
+                  <label className="f" htmlFor="ex-tFrom">
+                    Task date from
+                    <input
+                      id="ex-tFrom"
+                      type="date"
+                      value={ex.tFrom}
+                      onChange={(e) => setEx((prev) => ({ ...prev, tFrom: e.target.value, preset: "" }))}
+                    />
+                  </label>
+
+                  <label className="f" htmlFor="ex-tTo">
+                    Task date to
+                    <input
+                      id="ex-tTo"
+                      type="date"
+                      value={ex.tTo}
+                      onChange={(e) => setEx((prev) => ({ ...prev, tTo: e.target.value, preset: "" }))}
+                    />
+                  </label>
+                </div>
+                <label className="chk" style={{ marginTop: "10px", display: "flex", alignItems: "center", gap: "8px" }}>
+                  <input
+                    type="checkbox"
+                    id="ex-tasksExtra"
+                    checked={ex.tasksExtra}
+                    onChange={(e) => setEx((prev) => ({ ...prev, tasksExtra: e.target.checked, preset: "" }))}
+                  />
+                  <span>Include additional tasks (not linked to a project)</span>
+                </label>
+              </>
+            )}
+          </section>
         </div>
+
+        {/* Right Aside: File Summary & Live Preview */}
+        <aside>
+          <section className="card exfile">
+            <h4>Your Excel file</h4>
+            <label className="f" htmlFor="ex-fname">
+              File name
+              <input
+                id="ex-fname"
+                type="text"
+                placeholder={`Winera-report-${today()}`}
+                value={ex.fname}
+                onChange={(e) => setEx((prev) => ({ ...prev, fname: e.target.value }))}
+              />
+            </label>
+
+            <ul className="dlist" style={{ marginTop: "12px" }}>
+              <li>
+                <span>Report info</span>
+                <b>filters &amp; date</b>
+              </li>
+              {builtSheets.map((s) => (
+                <li key={s.name}>
+                  <span>{s.name}</span>
+                  <b>
+                    {s.rows.length} row{s.rows.length === 1 ? "" : "s"}
+                  </b>
+                </li>
+              ))}
+              {ex.sheets.activity && (
+                <li>
+                  <span>Activity log</span>
+                  <b>loaded on download</b>
+                </li>
+              )}
+            </ul>
+
+            <button
+              type="button"
+              className="btn dark"
+              style={{ width: "100%", marginTop: "14px" }}
+              disabled={downloading || (!builtSheets.length && !ex.sheets.activity)}
+              onClick={handleDownload}
+            >
+              <Icon name="download" size={16} />
+              {downloading ? "Preparing file…" : "Download Excel (.xlsx)"}
+            </button>
+            <p className="hint" style={{ marginTop: "8px" }}>
+              Opens in Excel, Google Sheets or WPS. Dates are real dates and every sheet has filters on the header row.
+            </p>
+          </section>
+
+          {/* Mini Table Preview */}
+          {previewSheet && (
+            <section className="card">
+              <h4>
+                Preview · {previewSheet.name}
+                <span className="hint">
+                  first {Math.min(6, previewSheet.rows.length)} of {previewSheet.rows.length}
+                </span>
+              </h4>
+              <div className="tblwrap">
+                <table className="dtable xs">
+                  <thead>
+                    <tr>
+                      {previewSheet.head.slice(0, 5).map((h, i) => (
+                        <th key={i}>{h}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {previewSheet.rows.length ? (
+                      previewSheet.rows.slice(0, 6).map((r, ri) => (
+                        <tr key={ri}>
+                          {r.slice(0, 5).map((v, ci) => (
+                            <td key={ci}>
+                              {v instanceof Date ? fds(v.toISOString().slice(0, 10)) : String(v == null ? "" : v)}
+                            </td>
+                          ))}
+                        </tr>
+                      ))
+                    ) : (
+                      <tr>
+                        <td colSpan={5} className="muted">
+                          No rows match these filters.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+              {previewSheet.head.length > 5 && (
+                <p className="hint" style={{ marginTop: "6px" }}>
+                  +{previewSheet.head.length - 5} more columns in the file
+                </p>
+              )}
+            </section>
+          )}
+        </aside>
       </div>
-      <Toast toast={toast} />
     </Shell>
   );
 }

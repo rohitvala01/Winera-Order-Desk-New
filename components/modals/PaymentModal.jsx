@@ -134,12 +134,19 @@ export function NoteModal({ order = {}, onSave, onClose }) {
     e.preventDefault();
     if (!text.trim()) return;
     setSubmitting(true);
-    await onSave({
-      type: "note",
-      kind,
-      text: text.trim(),
-    });
-    setSubmitting(false);
+    try {
+      if (typeof onSave === "function") {
+        await onSave({
+          type: "note",
+          kind,
+          text: text.trim(),
+        });
+      }
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (

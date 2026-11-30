@@ -15,10 +15,15 @@ export function NaModal({ order, stageKey, onSave, onConfirm, onClose }) {
     e.preventDefault();
     if (!why.trim()) return;
     setSubmitting(true);
-    if (handleAction) {
-      await handleAction({ note: why.trim(), date: new Date().toISOString().slice(0, 10) });
+    try {
+      if (typeof handleAction === "function") {
+        await handleAction({ note: why.trim(), date: new Date().toISOString().slice(0, 10) });
+      }
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setSubmitting(false);
     }
-    setSubmitting(false);
   };
 
   return (
@@ -97,10 +102,15 @@ export function ReopenModal({ order, stageKey, onSave, onConfirm, onClose }) {
     e.preventDefault();
     if (!why.trim()) return;
     setSubmitting(true);
-    if (handleAction) {
-      await handleAction({ reason: why.trim() });
+    try {
+      if (typeof handleAction === "function") {
+        await handleAction({ reason: why.trim() });
+      }
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setSubmitting(false);
     }
-    setSubmitting(false);
   };
 
   return (

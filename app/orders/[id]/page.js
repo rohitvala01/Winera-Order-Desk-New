@@ -146,12 +146,14 @@ export default function OrderDetailPage() {
   const handleMarkNa = async (naData) => {
     if (!naModal || !order) return;
     const { stageKey } = naModal;
+    const note = typeof naData === "string" ? naData : (naData?.note || "");
+    const date = (typeof naData === "object" && naData?.date) ? naData.date : new Date().toISOString().slice(0, 10);
     try {
       const newStage = {
         st: "na",
-        date: naData.date,
+        date: date,
         f: {},
-        note: naData.note,
+        note: note,
         by: currentUser.name,
         at: new Date().toISOString(),
       };
@@ -174,7 +176,7 @@ export default function OrderDetailPage() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             type: "na",
-            text: `Step ${stageIdx + 1} marked not applicable: ${stageName}\n${naData.note || ""}`,
+            text: `Step ${stageIdx + 1} marked not applicable: ${stageName}\n${note}`,
             by: currentUser.name,
           }),
         });
@@ -194,6 +196,7 @@ export default function OrderDetailPage() {
   const handleReopen = async (reopenData) => {
     if (!reopenModal || !order) return;
     const { stageKey } = reopenModal;
+    const reason = typeof reopenData === "string" ? reopenData : (reopenData?.reason || "Reopened");
     try {
       const updatedStages = { ...(order.stages || {}) };
       delete updatedStages[stageKey];
@@ -216,7 +219,7 @@ export default function OrderDetailPage() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             type: "reopen",
-            text: `Reopened step ${stageIdx + 1}: ${stageName}\n${reopenData.reason || "Reopened"}`,
+            text: `Reopened step ${stageIdx + 1}: ${stageName}\n${reason}`,
             by: currentUser.name,
           }),
         });
