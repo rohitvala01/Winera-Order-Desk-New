@@ -44,7 +44,21 @@ export default function DashboardPage() {
     setTimeout(() => setToast({ message: "", visible: false }), 4000);
   };
 
-  const currentUser = { id: "m0", name: "You (Main admin)", role: "Main admin" };
+  const [currentUser, setCurrentUser] = useState({
+    id: "m0",
+    name: "You (Main admin)",
+    role: "Main admin",
+  });
+
+  useEffect(() => {
+    try {
+      const stored = localStorage.getItem("winera_user");
+      if (stored) {
+        const u = JSON.parse(stored);
+        if (u && (u.id || u.memberId)) setCurrentUser(u);
+      }
+    } catch {}
+  }, []);
 
   const loadData = useCallback(async () => {
     try {
@@ -162,7 +176,8 @@ export default function DashboardPage() {
 
   const dayOfWeek = DOW_FULL[dNow.getDay()] || "Monday";
   const dateFormatted = `${dNow.getDate()} ${MONTHS[dNow.getMonth()] || "Nov"}`;
-  const fullDateSubtitle = `${greeting}, You · ${dayOfWeek}, ${dateFormatted} ${dNow.getFullYear()}`;
+  const greetingName = currentUser.name ? currentUser.name.replace(/\s*\(.*?\)/, "") : "You";
+  const fullDateSubtitle = `${greeting}, ${greetingName} · ${dayOfWeek}, ${dateFormatted} ${dNow.getFullYear()}`;
 
   // Delayed projects
   const delayedProjects = all.filter((x) => x.st === "od");

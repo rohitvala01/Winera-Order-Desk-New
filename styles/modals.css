@@ -1,3 +1,6 @@
+.btn.danger { background: #e11d48; border-color: #e11d48; color: #fff; }
+.btn.danger:hover { background: #be123c; border-color: #be123c; color: #fff; }
+
 /* --- modal --- */
 .ov{position:fixed;inset:0;background:rgba(20,20,18,.38);display:flex;justify-content:center;align-items:flex-start;padding:5vh 16px;overflow:auto;z-index:50}
 .modal{background:#fff;border-radius:26px;width:100%;max-width:620px;box-shadow:0 30px 80px rgba(0,0,0,.22)}

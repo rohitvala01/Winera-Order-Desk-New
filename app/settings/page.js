@@ -1,19 +1,30 @@
 "use client";
 
-import { useState, useEffect, useCallback, Suspense } from "react";
-import { useSearchParams } from "next/navigation";
+import { useState, useEffect, useCallback, useMemo, Suspense } from "react";
+import { useSearchParams, useRouter } from "next/navigation";
 import Shell from "@/components/Shell";
 import Icon from "@/components/Icon";
 import MemberModal from "@/components/modals/MemberModal";
+import ConfirmModal from "@/components/modals/ConfirmModal";
 import { TncModal, CompanyModal, DefaultPlanModal } from "@/components/modals/TncModal";
 import Toast from "@/components/Toast";
-import { STAGES, ROLES } from "@/lib/constants";
-import { initials, hue, roleLabel } from "@/lib/helpers";
+import { STAGES, ROLES, PRODUCTS, PL } from "@/lib/constants";
+import { initials, hue, pad, dayz, ago } from "@/lib/helpers";
 import "@/styles/settings.css";
 import "@/styles/modals.css";
 
+const TAB_LABELS = {
+  dashboard: "Dashboard",
+  projects: "Projects",
+  calendar: "Calendar",
+  performance: "Performance",
+  export: "Export",
+  settings: "Settings",
+};
+
 function SettingsPageContent() {
   const searchParams = useSearchParams();
+  const router = useRouter();
   const [subTab, setSubTab] = useState("users"); // "users" | "tnc" | "timeline" | "company"
   const [loading, setLoading] = useState(true);
   const [config, setConfig] = useState(null);
@@ -21,6 +32,7 @@ function SettingsPageContent() {
 
   // Modals
   const [memberModal, setMemberModal] = useState(null); // { mode, member }
+  const [confirmDelete, setConfirmDelete] = useState(null); // member to delete
   const [tncModal, setTncModal] = useState(null); // { mode, section, index }
   const [companyModal, setCompanyModal] = useState(false);
   const [timelineModal, setTimelineModal] = useState(false);
@@ -81,7 +93,7 @@ function SettingsPageContent() {
         [data.memberId || data.id]: data,
       }));
       setMemberModal(null);
-      showToast(isEdit ? "Member details updated." : "Team member added.");
+      showToast(isEdit ? "User saved." : `${memberData.name} created.`);
     } catch {
       showToast("Failed to save member.");
     }
@@ -96,9 +108,9 @@ function SettingsPageContent() {
         return copy;
       });
       setMemberModal(null);
-      showToast("Team member removed.");
+      showToast("User deleted.");
     } catch {
-      showToast("Failed to remove member.");
+      showToast("Failed to remove user.");
     }
   };
 
@@ -121,7 +133,7 @@ function SettingsPageContent() {
       if (data.success) {
         setConfig(data.config);
         setTncModal(null);
-        showToast("T&C section saved.");
+        showToast("T&C saved.");
       }
     } catch {
       showToast("Failed to save T&C section.");
@@ -158,7 +170,7 @@ function SettingsPageContent() {
       if (data.success) {
         setConfig(data.config);
         setCompanyModal(false);
-        showToast("Company details updated.");
+        showToast("Company details saved.");
       }
     } catch {
       showToast("Failed to update company details.");
@@ -177,290 +189,436 @@ function SettingsPageContent() {
       if (data.success) {
         setConfig(data.config);
         setTimelineModal(false);
-        showToast("Default timeline updated.");
+        showToast("Default timeline saved.");
       }
     } catch {
       showToast("Failed to update default timeline.");
     }
   };
 
-  const subTabs = [
-    ["users", "Users & roles"],
-    ["tnc", "T&C library"],
-    ["timeline", "Default timeline"],
-    ["company", "Company details"],
-  ];
+  const handlePreviewAs = (member) => {
+    showToast(`Previewing as ${member.name}.`);
+    router.push("/projects");
+  };
 
-  const memberList = Object.values(members);
+  const memberList = useMemo(() => {
+    return Object.values(members).sort(
+      (a, b) =>
+        (b.main ? 1 : 0) - (a.main ? 1 : 0) ||
+        (a.active === false ? 1 : 0) - (b.active === false ? 1 : 0) ||
+        String(a.name || "").localeCompare(String(b.name || ""))
+    );
+  }, [members]);
+
+  const withLoginCount = useMemo(() => {
+    return memberList.filter((m) => !!m.login).length;
+  }, [memberList]);
+
+  const activeCount = useMemo(() => {
+    return memberList.filter((m) => m.active !== false).length;
+  }, [memberList]);
+
   const planDays = config?.planDays || [2, 2, 3, 30, 30, 5, 2, 2, 25, 5];
   const totalDays = planDays.reduce((a, b) => a + Number(b || 0), 0);
+  const co = config?.company || {};
 
   return (
-    <>
-      <Shell currentUser={currentUser}>
-        <div>
-          {/* Header */}
-          <div className="phead">
-            <div className="ph-l">
-              <span className="eyebrow">Administration</span>
-              <h1>Settings &amp; Setup</h1>
-              <div className="frow">
-                {subTabs.map(([k, label]) => (
-                  <button
-                    key={k}
-                    type="button"
-                    className={`pill ${subTab === k ? "on" : ""}`}
-                    onClick={() => {
-                      setSubTab(k);
-                      if (typeof window !== "undefined") {
-                        window.location.hash = `#setup-${k}`;
-                      }
-                    }}
-                  >
-                    {label}
-                  </button>
-                ))}
+    <Shell currentUser={currentUser}>
+      {toast.visible && <Toast message={toast.message} onClose={() => setToast({ visible: false })} />}
 
-                {subTab === "users" && (
-                  <button
-                    type="button"
-                    className="btn dark"
-                    style={{ marginLeft: "auto" }}
-                    onClick={() => setMemberModal({ mode: "new" })}
-                  >
-                    <Icon name="plus" size={16} /> Add user
-                  </button>
-                )}
-                {subTab === "tnc" && (
-                  <button
-                    type="button"
-                    className="btn dark"
-                    style={{ marginLeft: "auto" }}
-                    onClick={() => setTncModal({ mode: "new" })}
-                  >
-                    <Icon name="plus" size={16} /> Add section
-                  </button>
-                )}
-                {subTab === "timeline" && (
-                  <button
-                    type="button"
-                    className="btn dark"
-                    style={{ marginLeft: "auto" }}
-                    onClick={() => setTimelineModal(true)}
-                  >
-                    <Icon name="clock" size={16} /> Edit default days
-                  </button>
-                )}
-                {subTab === "company" && (
-                  <button
-                    type="button"
-                    className="btn dark"
-                    style={{ marginLeft: "auto" }}
-                    onClick={() => setCompanyModal(true)}
-                  >
-                    <Icon name="doc" size={16} /> Edit details
-                  </button>
-                )}
-              </div>
+      {/* Page Header */}
+      <div className="phead">
+        <div className="ph-l">
+          <span className="eyebrow">Setup</span>
+          <h1>Settings</h1>
+          <div className="frow">
+            <button
+              type="button"
+              className={`btn ${subTab === "users" ? "on" : ""}`}
+              onClick={() => {
+                setSubTab("users");
+                if (typeof window !== "undefined") window.location.hash = "#setup-users";
+              }}
+            >
+              Users &amp; roles
+            </button>
+            <button
+              type="button"
+              className={`btn ${subTab === "tnc" ? "on" : ""}`}
+              onClick={() => {
+                setSubTab("tnc");
+                if (typeof window !== "undefined") window.location.hash = "#setup-tnc";
+              }}
+            >
+              T&amp;C library
+            </button>
+            <button
+              type="button"
+              className={`btn ${subTab === "timeline" ? "on" : ""}`}
+              onClick={() => {
+                setSubTab("timeline");
+                if (typeof window !== "undefined") window.location.hash = "#setup-timeline";
+              }}
+            >
+              Default timeline
+            </button>
+            <button
+              type="button"
+              className={`btn ${subTab === "company" ? "on" : ""}`}
+              onClick={() => {
+                setSubTab("company");
+                if (typeof window !== "undefined") window.location.hash = "#setup-company";
+              }}
+            >
+              Company
+            </button>
+
+            <span className="vr"></span>
+
+            {subTab === "users" && (
+              <button
+                type="button"
+                className="btn dark"
+                onClick={() => setMemberModal({ mode: "new" })}
+              >
+                <Icon name="plus" size={16} /> New user
+              </button>
+            )}
+            {subTab === "tnc" && (
+              <button
+                type="button"
+                className="btn dark"
+                onClick={() => setTncModal({ mode: "new" })}
+              >
+                <Icon name="plus" size={16} /> Add section
+              </button>
+            )}
+            {subTab === "timeline" && (
+              <button
+                type="button"
+                className="btn dark"
+                onClick={() => setTimelineModal(true)}
+              >
+                Edit default timeline
+              </button>
+            )}
+            {subTab === "company" && (
+              <button
+                type="button"
+                className="btn dark"
+                onClick={() => setCompanyModal(true)}
+              >
+                Edit company details
+              </button>
+            )}
+          </div>
+        </div>
+
+        {subTab === "users" && (
+          <div className="stats">
+            <div className="stat">
+              <span>Users</span>
+              <b>{memberList.length}</b>
+            </div>
+            <div className="stat">
+              <span>Active</span>
+              <b>{activeCount}</b>
+            </div>
+            <div className={`stat ${withLoginCount < memberList.length ? "warn" : ""}`}>
+              <span>With login</span>
+              <b>{withLoginCount}</b>
             </div>
           </div>
+        )}
+      </div>
 
-          {/* Sub-tab 1: Users & Roles */}
-          {subTab === "users" && (
-            <div>
-              <p className="hint" style={{ marginBottom: 16 }}>
-                Every user has a role, team, and login. Admins can access all projects, sign any step, and configure settings.
-              </p>
-              <div className="ugrid">
-                {memberList.map((m) => {
-                  const roleObj = ROLES[m.role] || { l: m.role || "Viewer" };
-                  return (
-                    <div
-                      key={m.id || m.memberId}
-                      className={`ucard card ${m.active === false ? "off" : ""}`}
-                      style={{ background: "#fff" }}
+      {/* Subtab 1: Users & roles */}
+      {subTab === "users" && (
+        <>
+          <div className="ugrid">
+            {memberList.map((m) => {
+              const r = ROLES[m.role] || ROLES.custom;
+              const tone = m.active === false ? "grey" : r.tone || "grey";
+              const self = currentUser.id === m.id || currentUser.name.includes(m.name);
+              const userTabs = Object.keys(m.tabs || {})
+                .filter((k) => m.tabs[k])
+                .map((k) => TAB_LABELS[k] || k);
+              const permsCount = Object.values(m.perms || {}).filter(Boolean).length;
+              const signedSteps = STAGES.map((g, i) => ((m.steps || {})[g.k] ? i + 1 : 0)).filter(Boolean);
+              const stepsStr =
+                signedSteps.length === STAGES.length
+                  ? "signs all steps"
+                  : signedSteps.length
+                  ? `signs step ${signedSteps.join(", ")}`
+                  : "signs no steps";
+
+              return (
+                <article
+                  key={m.id || m.memberId}
+                  className={`ucard t-${tone} ${m.active === false ? "off" : ""}`}
+                >
+                  <div className="uc-top">
+                    <span
+                      className="av"
+                      style={{
+                        background: `hsl(${hue(m.id || m.memberId || m.name)}, 65%, 45%)`,
+                        color: "#fff",
+                        width: 40,
+                        height: 40,
+                        borderRadius: "50%",
+                        display: "grid",
+                        placeItems: "center",
+                        fontWeight: 700,
+                        fontSize: 14,
+                        flexShrink: 0,
+                      }}
                     >
-                      <div className="uc-top">
-                        <span
-                          className="av"
-                          style={{
-                            background: `hsl(${hue(m.id || m.memberId)}, 65%, 45%)`,
-                            color: "#fff",
-                            width: 38,
-                            height: 38,
-                            fontSize: 14,
-                          }}
-                        >
-                          {initials(m.name)}
+                      {initials(m.name)}
+                    </span>
+                    <div>
+                      <b>
+                        {m.name}
+                        {m.main ? " · main admin" : (m.perms || {}).admin ? " · admin" : ""}
+                        {self ? " (you)" : ""}
+                      </b>
+                      <small>
+                        {r.l || m.role}
+                        {m.team ? ` · ${m.team}` : ""}
+                        {m.active === false ? " · inactive" : ""}
+                      </small>
+                    </div>
+                  </div>
+
+                  {(m.phone || m.email) && (
+                    <div className="uc-line">
+                      {[m.phone, m.email].filter(Boolean).join(" · ")}
+                    </div>
+                  )}
+
+                  <div className="uc-line">
+                    {m.login ? (
+                      <>
+                        <span className="ok-t">
+                          <Icon name="key" size={13} />
                         </span>
-                        <div>
-                          <b>{m.name}</b>
-                          <small>@{m.login || "user"} · {m.team || "Sales"}</small>
-                        </div>
-                      </div>
+                        Login ID: <b className="mono">{m.login}</b> ·{" "}
+                        {m.lastLogin ? `last login ${ago(m.lastLogin)}` : "not logged in yet"}
+                      </>
+                    ) : (
+                      <>
+                        <span className="warn-t">
+                          <Icon name="key" size={13} />
+                        </span>
+                        No login yet: set a login ID and password
+                      </>
+                    )}
+                  </div>
 
-                      <div className="uc-line">
-                        <span className="chip sm">{roleObj.l}</span>
-                        {m.main && <span className="chip ok sm">Main Admin</span>}
-                        {m.phone && <span className="muted">📞 {m.phone}</span>}
-                      </div>
+                  <div className="uc-line">
+                    {(m.perms || {}).admin
+                      ? "All tabs and actions"
+                      : `${userTabs.length ? userTabs.join(", ") : "No tabs"} · ${permsCount} permission${
+                          permsCount === 1 ? "" : "s"
+                        } · ${stepsStr}`}
+                  </div>
 
-                      <div className="uc-act">
-                        <button
-                          type="button"
-                          className="btn sm"
-                          onClick={() => setMemberModal({ mode: "edit", member: m })}
-                        >
-                          Edit permissions
-                        </button>
+                  <div className="uc-act">
+                    <button
+                      type="button"
+                      className="btn sm"
+                      onClick={() => setMemberModal({ mode: "edit", member: m })}
+                    >
+                      Edit
+                    </button>
+                    {!self && (
+                      <button
+                        type="button"
+                        className="btn sm"
+                        onClick={() => handlePreviewAs(m)}
+                      >
+                        <Icon name="eye" size={14} /> Preview as
+                      </button>
+                    )}
+                    {!self && !isMain && (
+                      <button
+                        type="button"
+                        className="btn sm btn-del"
+                        title={`Delete user ${m.name}`}
+                        onClick={() => setConfirmDelete(m)}
+                      >
+                        <Icon name="trash" size={13} /> Delete
+                      </button>
+                    )}
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+
+          <div className="tgrid" style={{ marginTop: "18px" }}>
+            <section className="card">
+              <h4>How a team member gets in</h4>
+              <ol className="steps3">
+                <li>
+                  <span>
+                    Share this page with them as <b>Contributor</b>. The page opens only for accounts it is shared with.
+                  </span>
+                </li>
+                <li>
+                  <span>
+                    Create their user here: login ID, password, role, and tick the tabs, permissions and steps they need.
+                  </span>
+                </li>
+                <li>
+                  <span>
+                    Give them the login ID and password. They log in, and can change their password with the <b>Password</b> button on the left.
+                  </span>
+                </li>
+              </ol>
+            </section>
+
+            <section className="card">
+              <h4>Good to know</h4>
+              <p className="hint" style={{ fontSize: "13px" }}>
+                Users and settings save to the database. Passwords are encrypted: nobody can read them, you can only set a new one. Use <b>Preview as</b> to check what someone will see. Logins and permissions control the screens, so give access only to people you trust.
+              </p>
+            </section>
+          </div>
+        </>
+      )}
+
+      {/* Subtab 2: T&C Library */}
+      {subTab === "tnc" && (
+        <>
+          <p className="hint" style={{ margin: "-8px 0 14px" }}>
+            When a project is created, the matching sections are copied into it, so later edits here do not change confirmed projects.
+          </p>
+
+          {!(config?.tnc || []).length ? (
+            <div className="card" style={{ padding: "32px", textAlign: "center" }}>
+              <h3>No T&amp;C sections yet</h3>
+              <p className="hint">Add your first section to the library.</p>
+              <button
+                type="button"
+                className="btn dark"
+                style={{ marginTop: "12px" }}
+                onClick={() => setTncModal({ mode: "new" })}
+              >
+                <Icon name="plus" size={16} /> Add section
+              </button>
+            </div>
+          ) : (
+            (config?.tnc || []).map((sec, i) => {
+              const applies =
+                (sec.products || []).indexOf("*") >= 0
+                  ? "All projects"
+                  : (sec.products || []).map((p) => PL[p] || p).join(", ") || "Add manually";
+
+              return (
+                <article key={sec.key || i} className="tsec">
+                  <header>
+                    <div>
+                      <h3>{sec.title}</h3>
+                      <div className="pchips">
+                        <span className="pc">Applies to: {applies}</span>
                       </div>
                     </div>
-                  );
-                })}
-              </div>
-            </div>
+                    <div className="sact" style={{ margin: 0 }}>
+                      <button
+                        type="button"
+                        className="btn sm"
+                        onClick={() => setTncModal({ mode: "edit", section: sec, index: i })}
+                      >
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        className="btn sm danger"
+                        onClick={() => {
+                          if (confirm(`Delete "${sec.title}" from the library?`)) {
+                            handleDeleteTnc(i);
+                          }
+                        }}
+                      >
+                        Delete
+                      </button>
+                    </div>
+                  </header>
+                  <ol>
+                    {String(sec.text || "")
+                      .split("\n")
+                      .filter((x) => x.trim())
+                      .map((x, idx) => (
+                        <li key={idx}>{x}</li>
+                      ))}
+                  </ol>
+                </article>
+              );
+            })
           )}
+        </>
+      )}
 
-          {/* Sub-tab 2: T&C Library */}
-          {subTab === "tnc" && (
-            <div className="tgrid">
-              <div>
-                {(config?.tnc || []).map((sec, idx) => (
-                  <section key={sec.key || idx} className="tsec card">
-                    <header>
-                      <div>
-                        <h3>{sec.title}</h3>
-                        <div style={{ display: "flex", gap: 6, marginTop: 4 }}>
-                          {(sec.products || []).map((p) => (
-                            <span key={p} className="chip sm">
-                              {p === "*" ? "All orders" : p}
-                            </span>
-                          ))}
-                        </div>
-                      </div>
-                      <div style={{ display: "flex", gap: 6 }}>
-                        <button
-                          type="button"
-                          className="btn sm"
-                          onClick={() => setTncModal({ mode: "edit", section: sec, index: idx })}
-                        >
-                          Edit
-                        </button>
-                        <button
-                          type="button"
-                          className="btn sm bad"
-                          onClick={() => {
-                            if (confirm(`Delete section "${sec.title}"?`)) {
-                              handleDeleteTnc(idx);
-                            }
-                          }}
-                        >
-                          Delete
-                        </button>
-                      </div>
-                    </header>
-                    <ol>
-                      {(sec.text || "")
-                        .split("\n")
-                        .filter(Boolean)
-                        .map((line, i) => (
-                          <li key={i}>{line}</li>
-                        ))}
-                    </ol>
-                  </section>
-                ))}
-              </div>
+      {/* Subtab 3: Default timeline */}
+      {subTab === "timeline" && (
+        <div className="tgrid">
+          <section className="card">
+            <h4>Default days per step</h4>
+            <ol className="dlist">
+              {STAGES.map((g, i) => (
+                <li key={g.k}>
+                  <span>
+                    <span className="ono">{pad(i + 1, 2)}</span>
+                    {g.t} <span className="muted" style={{ color: "#6f6e69" }}>· {g.team}</span>
+                  </span>
+                  <b>{dayz(planDays[i] || 0)}</b>
+                </li>
+              ))}
+            </ol>
+            <p className="hint" style={{ marginTop: "10px" }}>
+              Total {totalDays} days.
+            </p>
+          </section>
 
-              {/* Side Info */}
-              <aside className="card">
-                <h4 style={{ fontSize: 15, fontWeight: 700, marginBottom: 8 }}>
-                  About T&amp;C Library
-                </h4>
-                <p className="hint" style={{ fontSize: 13, lineHeight: 1.5 }}>
-                  Standard clauses for products. When an order is created, matching sections are automatically copied into the order file. Later edits here do not change orders already confirmed.
-                </p>
-              </aside>
-            </div>
-          )}
-
-          {/* Sub-tab 3: Default Timeline */}
-          {subTab === "timeline" && (
-            <div className="card" style={{ maxWidth: 760 }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
-                <div>
-                  <h3 style={{ fontSize: 16, fontWeight: 700 }}>
-                    10-Step Default Pipeline
-                  </h3>
-                  <p className="hint">
-                    Total: {totalDays} days. New projects inherit this timeline.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  className="btn sm"
-                  onClick={() => setTimelineModal(true)}
-                >
-                  Edit timeline days
-                </button>
-              </div>
-
-              <ul className="dlist">
-                {STAGES.map((s, idx) => (
-                  <li key={s.k}>
-                    <span>
-                      <b style={{ marginRight: 8 }}>{idx + 1}.</b>
-                      {s.s}
-                      <small style={{ display: "block", color: "var(--muted)", fontSize: 12 }}>
-                        Owner: {s.team}
-                      </small>
-                    </span>
-                    <b>{planDays[idx] || 0} days</b>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-
-          {/* Sub-tab 4: Company Details */}
-          {subTab === "company" && (
-            <div className="card" style={{ maxWidth: 640 }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
-                <h3 style={{ fontSize: 16, fontWeight: 700 }}>Company Details</h3>
-                <button
-                  type="button"
-                  className="btn sm"
-                  onClick={() => setCompanyModal(true)}
-                >
-                  Edit details
-                </button>
-              </div>
-
-              <dl className="kv" style={{ gridTemplateColumns: "1fr 1fr" }}>
-                <div>
-                  <dt>Company name</dt>
-                  <dd>{config?.company?.name || "Winera International Pvt. Ltd."}</dd>
-                </div>
-                <div>
-                  <dt>Address</dt>
-                  <dd>{config?.company?.address || "Surat, Gujarat"}</dd>
-                </div>
-                <div>
-                  <dt>Phone</dt>
-                  <dd>{config?.company?.phone || "+91 98765 43210"}</dd>
-                </div>
-                <div>
-                  <dt>Website</dt>
-                  <dd>{config?.company?.web || "winera.in"}</dd>
-                </div>
-                <div>
-                  <dt>Authorized Signatory</dt>
-                  <dd>{config?.company?.signatory || "Authorized Signatory"}</dd>
-                </div>
-              </dl>
-            </div>
-          )}
+          <section className="card">
+            <h4>How it works</h4>
+            <p className="hint" style={{ fontSize: "13px" }}>
+              New projects start with these days, and the creator can change them for that project. Each step counts from the day the previous step was done. When someone signs a step, they confirm the days for the next step, so its due date is always set. Only the admin can change the default.
+            </p>
+          </section>
         </div>
-      </Shell>
+      )}
+
+      {/* Subtab 4: Company */}
+      {subTab === "company" && (
+        <div className="tgrid">
+          <section className="card">
+            <h4>Company details</h4>
+            <dl className="info">
+              <dt>Name</dt>
+              <dd>{co.name || "—"}</dd>
+              <dt>Address</dt>
+              <dd>{co.address || "—"}</dd>
+              <dt>Phone</dt>
+              <dd>{co.phone || "—"}</dd>
+              <dt>Website</dt>
+              <dd>{co.web || "—"}</dd>
+              <dt>Signatory</dt>
+              <dd>{co.signatory || "—"}</dd>
+            </dl>
+            <p className="hint" style={{ marginTop: "10px" }}>
+              Printed at the top of every order file.
+            </p>
+          </section>
+
+          <section className="card">
+            <h4>Last change</h4>
+            <p className="hint">
+              {config?.updatedAt ? `${ago(config.updatedAt)} by ${config.updatedBy || "admin"}` : "Not changed yet"}
+            </p>
+          </section>
+        </div>
+      )}
 
       {/* Member Modal */}
       {memberModal && (
@@ -485,7 +643,7 @@ function SettingsPageContent() {
       {/* Company Modal */}
       {companyModal && (
         <CompanyModal
-          company={config?.company}
+          company={co}
           onSave={handleSaveCompany}
           onClose={() => setCompanyModal(false)}
         />
@@ -500,8 +658,21 @@ function SettingsPageContent() {
         />
       )}
 
-      <Toast toast={toast} />
-    </>
+      {/* Delete User Confirmation Modal */}
+      {confirmDelete && (
+        <ConfirmModal
+          title={`Delete ${confirmDelete.name}?`}
+          message={`Are you sure you want to delete ${confirmDelete.name} (${confirmDelete.login || confirmDelete.role})? This user will no longer be able to log in or be assigned to steps.`}
+          okLabel="Delete user"
+          isDanger={true}
+          onConfirm={() => {
+            handleDeleteMember(confirmDelete.memberId || confirmDelete.id);
+            setConfirmDelete(null);
+          }}
+          onCancel={() => setConfirmDelete(null)}
+        />
+      )}
+    </Shell>
   );
 }
 

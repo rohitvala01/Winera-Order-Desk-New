@@ -3,9 +3,10 @@
 import { useState } from "react";
 import { PRODUCTS, STAGES, DEFAULT_PLAN } from "@/lib/constants";
 import { pad, num, dayz } from "@/lib/helpers";
+import "@/styles/modals.css";
 
-export function TncModal({ section, onSave, onClose }) {
-  const isEdit = !!section;
+export function TncModal({ mode, section, onSave, onClose }) {
+  const isEdit = mode === "edit" || !!section;
   const [title, setTitle] = useState(section?.title || "");
   const [products, setProducts] = useState(
     new Set(section?.products || (isEdit ? [] : ["*"]))
@@ -44,7 +45,7 @@ export function TncModal({ section, onSave, onClose }) {
             <span className="mnum">T&amp;C LIBRARY</span>
             <h2>{isEdit ? "Edit section" : "Add section"}</h2>
             <p>
-              Changes apply to new orders. Existing orders keep the terms
+              Changes apply to new projects. Existing projects keep the terms
               copied at creation.
             </p>
           </div>
@@ -62,7 +63,7 @@ export function TncModal({ section, onSave, onClose }) {
 
             <div>
               <div className="hint" style={{ marginBottom: "6px" }}>
-                Add automatically to orders with
+                Add automatically to projects with
               </div>
               <div className="tog" id="tProd">
                 <button
@@ -71,7 +72,7 @@ export function TncModal({ section, onSave, onClose }) {
                   aria-pressed={products.has("*")}
                   onClick={() => toggleProd("*")}
                 >
-                  All orders
+                  All projects
                 </button>
                 {PRODUCTS.map((p) => (
                   <button
@@ -103,7 +104,7 @@ export function TncModal({ section, onSave, onClose }) {
             <button type="button" className="btn" onClick={onClose}>
               Cancel
             </button>
-            <button type="submit" className="btn primary">
+            <button type="submit" className="btn dark">
               Save section
             </button>
           </div>
@@ -198,7 +199,7 @@ export function CompanyModal({ company, onSave, onClose }) {
             <button type="button" className="btn" onClick={onClose}>
               Cancel
             </button>
-            <button type="submit" className="btn primary">
+            <button type="submit" className="btn dark">
               Save
             </button>
           </div>
@@ -208,8 +209,8 @@ export function CompanyModal({ company, onSave, onClose }) {
   );
 }
 
-export function DefaultPlanModal({ defaultPlan, onSave, onClose }) {
-  const [days, setDays] = useState([...defaultPlan]);
+export function DefaultPlanModal({ planDays = [], onSave, onClose }) {
+  const [days, setDays] = useState(() => (planDays.length ? [...planDays] : [...DEFAULT_PLAN]));
 
   const handleDayChange = (i, val) => {
     const next = [...days];
@@ -240,7 +241,7 @@ export function DefaultPlanModal({ defaultPlan, onSave, onClose }) {
             <span className="mnum">DEFAULT TIMELINE</span>
             <h2>Edit timeline</h2>
             <p>
-              Days allowed for each step in new orders. Orders already created keep
+              Days allowed for each step in new projects. Projects already created keep
               their own timeline.
             </p>
           </div>
@@ -248,10 +249,10 @@ export function DefaultPlanModal({ defaultPlan, onSave, onClose }) {
           <div className="mb">
             <div>
               {STAGES.map((g, i) => (
-                <div key={g.k} className="prow">
-                  <span className="ono">{pad(i + 1)}</span>
-                  <label htmlFor={`pl-${i}`}>
-                    {g.t} <span className="muted">· {g.team}</span>
+                <div key={g.k} className="prow" style={{ display: "flex", alignItems: "center", gap: "10px", padding: "8px 0", borderBottom: "1px solid #f1f5f9" }}>
+                  <span className="ono">{pad(i + 1, 2)}</span>
+                  <label htmlFor={`pl-${i}`} style={{ flex: 1, fontSize: "13.5px", fontWeight: 600, color: "#151515" }}>
+                    {g.t} <span className="muted" style={{ fontWeight: 400, color: "#6f6e69" }}>· {g.team}</span>
                   </label>
                   <input
                     id={`pl-${i}`}
@@ -259,38 +260,32 @@ export function DefaultPlanModal({ defaultPlan, onSave, onClose }) {
                     min="0"
                     step="1"
                     inputMode="numeric"
-                    value={days[i]}
+                    style={{ width: "80px", textAlign: "right" }}
+                    value={days[i] ?? 0}
                     onChange={(e) => handleDayChange(i, e.target.value)}
-                    aria-label={`Days for ${g.t}`}
                   />
-                  <span className="pd" id={`pld-${i}`}></span>
+                  <span style={{ fontSize: "13px", color: "#6f6e69", minWidth: "40px" }}>days</span>
                 </div>
               ))}
             </div>
 
-            <div className="ptot">
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: "14px", fontWeight: 700, fontSize: "14px", color: "#151515" }}>
               <span>Total: {dayz(total)}</span>
-              <span className="muted"></span>
             </div>
 
-            <p className="hint">
-              Orders produced in China around January–February: add the Chinese
-              New Year factory holiday (about 30–40 days) to Production.
+            <p className="hint" style={{ marginTop: "10px" }}>
+              Projects produced in China around January–February: add the Chinese New Year factory holiday (about 30–40 days) to Production.
             </p>
           </div>
 
           <div className="mf">
-            <button
-              type="button"
-              className="btn ghost lft"
-              onClick={handleReset}
-            >
-              Reset to default ({DEFAULT_PLAN.reduce((a, b) => a + b, 0)} days)
+            <button type="button" className="btn lft" onClick={handleReset}>
+              Reset to {DEFAULT_PLAN.reduce((a, b) => a + b, 0)}-day default
             </button>
             <button type="button" className="btn" onClick={onClose}>
               Cancel
             </button>
-            <button type="submit" className="btn primary">
+            <button type="submit" className="btn dark">
               Save timeline
             </button>
           </div>
