@@ -17,7 +17,7 @@ const ConfigSchema = new mongoose.Schema(
     },
     planDays: {
       type: [Number],
-      default: [2, 2, 3, 30, 30, 2, 2, 25, 5],
+      default: [2, 2, 3, 30, 30, 5, 2, 2, 25, 5],
     },
     tnc: [
       {

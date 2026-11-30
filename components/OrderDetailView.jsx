@@ -1,43 +1,53 @@
 "use client";
 
+import { useState, useRef } from "react";
+import Link from "next/link";
 import Icon from "./Icon";
-import { STAGES, PL, STATE_LABEL, NOTE_TYPES } from "@/lib/constants";
+import { STAGES, N, PL, PCOLOR, STATE_LABEL, TEAM_COLOR, NOTE_TYPES } from "@/lib/constants";
 import {
   cur,
   stateOf,
   timeline,
   perfOf,
-  curStep,
+  progOf,
   fd,
+  fds,
   fdt,
-  inr,
-  total,
-  num,
-  nm,
-  fieldVal,
   dayz,
   pad,
-  paymentsOf,
+  nm,
+  fieldVal,
+  initials,
+  hue,
 } from "@/lib/helpers";
 
 export default function OrderDetailView({
   order,
   logs = [],
+  tasks = [],
+  members = {},
   config,
   onBack,
   onEditOrder,
-  onOpenClientUpdate,
-  onOpenOrderFile,
-  onOpenTimelineModal,
   onOpenStageModal,
   onOpenNaModal,
   onOpenReopenModal,
-  onOpenPaymentModal,
+  onOpenTimelineModal,
   onOpenNoteModal,
-  onDeletePayment,
-  onDeleteLog,
+  onOpenTaskModal,
+  onOpenClientUpdate,
+  onOpenOrderFile,
+  onOpenTeamModal,
+  onOpenStepTeamModal,
+  onUploadFiles,
+  onToggleTask,
   onDeleteOrder,
 }) {
+  const fileInputRef = useRef(null);
+  const [uploadStepKey, setUploadStepKey] = useState(null);
+
+  if (!order) return null;
+
   const c = order.client || {};
   const s = order.site || {};
   const st = order.stages || {};
@@ -45,327 +55,728 @@ export default function OrderDetailView({
   const state = stateOf(order);
   const tl = timeline(order, config);
   const pf = perfOf(tl);
-  const cs = curStep(order, config);
-
-  const pays = paymentsOf(logs);
-  const paid = pays.reduce((a, p) => a + (num(p.amount) || 0), 0);
-  const tot = total(order);
-  const balance = Math.max(0, tot - paid);
-
-  const fin = state === "fin";
+  const pg = progOf(order);
+  const fin = ci >= N;
   const lateEnd = !fin && order.handoverBy && tl.end > order.handoverBy;
+  const r = !fin ? tl.steps[ci] : null;
+
+  // Header Subtitle info
+  const siteStr = [s.project, [s.city, s.state].filter(Boolean).join(", ")].filter(Boolean).join(" · ") || "—";
+  const subParts = [
+    siteStr,
+    order.salesPerson ? `Sales: ${order.salesPerson}` : null,
+    order.handoverBy ? `Target ${fd(order.handoverBy)}` : null,
+  ].filter(Boolean).join(" · ");
+
+  // Progress Header Text
+  let curTxt = "";
+  if (fin) {
+    curTxt = `Handed over ${fd(tl.end)}`;
+  } else if (order.status === "cancelled") {
+    curTxt = "Cancelled";
+  } else if (r) {
+    const curStage = STAGES[ci];
+    const statusPart =
+      r.status === "overdue"
+        ? `overdue by ${dayz(r.late)}`
+        : r.status === "today"
+        ? "due today"
+        : `${dayz(-r.late)} left, due ${fd(r.due)}`;
+    curTxt = `Now: ${curStage?.s || ""} · ${statusPart}${order.status === "hold" ? " · on hold" : ""}`;
+  }
+
+  // Filter tasks for this project
+  const projectTasks = tasks
+    .filter((t) => (t.projectId || t.orderId) === (order.id || order.orderId))
+    .sort((a, b) => (a.done ? 1 : 0) - (b.done ? 1 : 0) || String(a.date).localeCompare(String(b.date)));
+  const openTasksCount = projectTasks.filter((t) => !t.done).length;
+
+  // Project team members
+  const teamMemberIds = (order.team || []).filter((id) => members[id]);
+
+  // Handle file uploads
+  const triggerUpload = (stageKey) => {
+    setUploadStepKey(stageKey);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+      fileInputRef.current.click();
+    }
+  };
+
+  const handleFilesSelected = (e) => {
+    const files = e.target.files;
+    if (files && files.length > 0 && onUploadFiles && uploadStepKey) {
+      onUploadFiles(uploadStepKey, files);
+    }
+  };
 
   return (
-    <main className="wrap">
-      {/* Breadcrumb */}
-      <div className="crumb">
-        <button onClick={onBack}>← All orders</button>
-      </div>
+    <div className="w-full space-y-5 text-[#151515]">
+      {/* Hidden file input for step attachments */}
+      <input
+        ref={fileInputRef}
+        type="file"
+        multiple
+        className="hidden"
+        onChange={handleFilesSelected}
+      />
 
-      {/* Detail Header */}
-      <section className="dhead">
-        <div>
-          <span className="ono">{order.orderNo}</span>{" "}
-          <span className={`pill ${state}`}>{STATE_LABEL[state]}</span>
-          <h1>{c.name || "Unnamed client"}</h1>
-          <p>
-            {[s.project, [s.city, s.state].filter(Boolean).join(", ")].filter(Boolean).join(" · ") || "—"}
-            {order.salesPerson ? ` · Sales: ${order.salesPerson}` : ""}
-            {order.handoverBy && !fin ? ` · Target handover ${fd(order.handoverBy)}` : ""}
+      {/* ============================================================== */}
+      {/* 1. HERO HEADER                                                 */}
+      {/* ============================================================== */}
+      <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-6 pt-1 pb-2">
+        {/* Left Side: Back, Breadcrumb, Title, Subtitle, Action Buttons */}
+        <div className="flex-1 min-w-0 space-y-2.5">
+          {/* Eyebrow row with circle back button */}
+          <div className="flex items-center gap-3 flex-wrap">
+            <Link
+              href="/projects"
+              onClick={(e) => {
+                if (onBack) {
+                  e.preventDefault();
+                  onBack();
+                }
+              }}
+              className="w-9 h-9 rounded-full bg-white hover:bg-[#eae8e0] border border-[#dedcd4] flex items-center justify-center text-[#151515] transition shadow-xs flex-none"
+              aria-label="Back to projects"
+              title="All projects"
+            >
+              <Icon name="back" size={18} />
+            </Link>
+
+            <span className="text-[13px] text-[#76746d] font-normal flex items-center gap-1.5">
+              Project file · <span className="font-mono font-medium text-[#151515]">{order.orderNo}</span>
+            </span>
+
+            {/* Status Pill */}
+            <span
+              className={`text-[11.5px] font-bold px-3 py-1 rounded-full ${
+                state === "od"
+                  ? "bg-[#f3c7ee] text-[#dc3c3d]"
+                  : state === "fin"
+                  ? "bg-[#e8f7ea] text-[#0aac23]"
+                  : state === "hold"
+                  ? "bg-[#dedcd4] text-[#151515]"
+                  : "bg-[#ecdb26] text-[#151515]"
+              }`}
+            >
+              {STATE_LABEL[state] || "In progress"}
+            </span>
+          </div>
+
+          {/* Project Title */}
+          <h1 className="text-[28px] sm:text-[34px] font-bold tracking-tight text-[#151515] leading-tight break-words">
+            {c.name || "Unnamed client"}
+          </h1>
+
+          {/* Subtitle Details */}
+          <p className="text-[13.5px] text-[#76746d] font-normal leading-normal">
+            {subParts}
           </p>
+
+          {/* Action Buttons Row */}
+          <div className="flex items-center gap-2.5 flex-wrap pt-1.5">
+            <button
+              type="button"
+              onClick={onOpenClientUpdate}
+              className="px-4 py-2 rounded-full bg-[#151515] text-white hover:bg-black font-semibold text-[13.5px] transition shadow-xs"
+            >
+              Client update
+            </button>
+
+            <button
+              type="button"
+              onClick={onOpenOrderFile}
+              className="px-4 py-2 rounded-full bg-white hover:bg-[#f4f3ef] border border-[#dedcd4] text-[#151515] font-semibold text-[13.5px] inline-flex items-center gap-2 transition shadow-xs"
+            >
+              <Icon name="doc" size={16} />
+              <span>Order file</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={onEditOrder}
+              className="px-4 py-2 rounded-full bg-white hover:bg-[#f4f3ef] border border-[#dedcd4] text-[#151515] font-semibold text-[13.5px] transition shadow-xs"
+            >
+              Edit project
+            </button>
+
+            <button
+              type="button"
+              onClick={onOpenTimelineModal}
+              className="px-4 py-2 rounded-full bg-white hover:bg-[#f4f3ef] border border-[#dedcd4] text-[#151515] font-semibold text-[13.5px] inline-flex items-center gap-2 transition shadow-xs"
+            >
+              <Icon name="clock" size={16} />
+              <span>Edit timeline</span>
+            </button>
+          </div>
         </div>
 
-        <div className="dact">
-          <button className="btn dark" onClick={onOpenClientUpdate}>
-            Client update
-          </button>
-          <button className="btn" onClick={onOpenOrderFile}>
-            Order file
-          </button>
-          <button className="btn" onClick={onEditOrder}>
-            Edit order
-          </button>
+        {/* Right Side: 3 Header Stat Boxes */}
+        <div className="flex items-center gap-8 self-start pt-2 flex-wrap sm:flex-nowrap">
+          <div className="space-y-0.5">
+            <span className="text-[12.5px] text-[#76746d] block">Progress</span>
+            <b className="text-[28px] font-semibold tracking-tight text-[#151515] leading-none block">
+              {pg.pct}%
+            </b>
+          </div>
+
+          <div className="space-y-0.5">
+            <span className="text-[12.5px] text-[#76746d] block">On time</span>
+            <b
+              className={`text-[28px] font-semibold tracking-tight leading-none block ${
+                pf.rating?.c === "bad"
+                  ? "text-[#dc3c3d]"
+                  : pf.rating?.c === "ok"
+                  ? "text-[#0aac23]"
+                  : "text-[#151515]"
+              }`}
+            >
+              {pf.score == null ? "—" : `${pf.score}%`}
+            </b>
+          </div>
+
+          <div className="space-y-0.5">
+            <span className="text-[12.5px] text-[#76746d] block">
+              {fin ? "Handed over" : "Planned handover"}
+            </span>
+            <b
+              className={`text-[28px] font-semibold tracking-tight leading-none block ${
+                lateEnd ? "text-[#dc3c3d]" : "text-[#151515]"
+              }`}
+            >
+              {fds(tl.end) || "—"}
+            </b>
+          </div>
+        </div>
+      </div>
+
+      {/* ============================================================== */}
+      {/* 2. PROGRESS BLOCK & 10-STEP HORIZONTAL TRACK                   */}
+      {/* ============================================================== */}
+      <section className="bg-white rounded-[20px] p-5 shadow-xs border border-[#eae8e0]/60 space-y-4">
+        {/* Header line: Steps done + current step status */}
+        <div className="flex items-center justify-between gap-4 flex-wrap text-[13.5px]">
+          <b className="font-bold text-[#151515]">
+            {pg.n} of {N} steps done · {pg.pct}%
+          </b>
+          <span
+            className={`${
+              r?.status === "overdue"
+                ? "text-[#dc3c3d] font-semibold"
+                : fin
+                ? "text-[#0aac23] font-semibold"
+                : "text-[#151515]"
+            }`}
+          >
+            {curTxt}
+          </span>
+        </div>
+
+        {/* Progress bar */}
+        <div className="h-2 rounded-full bg-[#eae8e0] overflow-hidden">
+          <div
+            className="h-full bg-[#151515] rounded-full transition-all duration-300"
+            style={{ width: `${pg.pct}%` }}
+          />
+        </div>
+
+        {/* 10-Step Horizontal Cards Grid */}
+        <div className="overflow-x-auto pb-1 -mx-1 px-1">
+          <div className="grid grid-cols-10 gap-2 min-w-[760px]">
+            {tl.steps.map((x, idx) => {
+              const stage = STAGES[idx];
+              const isCur = idx === ci && !fin && order.status !== "cancelled";
+              let toneClass = "bg-[#f4f3ef] text-[#151515]";
+              let dtText = `By ${fds(x.due)}`;
+
+              if (x.status === "ontime") {
+                toneClass = "bg-[#151515] text-white";
+                dtText = `✓ ${fds(x.doneOn)}`;
+              } else if (x.status === "late") {
+                toneClass = "bg-[#dc3c3d] text-white";
+                dtText = `${fds(x.doneOn)} · +${x.late}d`;
+              } else if (x.status === "na") {
+                toneClass = "bg-[#eae8e0] text-[#76746d] line-through";
+                dtText = "N/A";
+              } else if (x.status === "overdue") {
+                toneClass = "bg-[#f3c7ee] text-[#151515] ring-2 ring-[#dc3c3d]";
+                dtText = `Overdue +${x.late}d`;
+              } else if (x.status === "today") {
+                toneClass = "bg-[#ecdb26] text-[#151515]";
+                dtText = "Due today";
+              } else if (x.status === "due" || isCur) {
+                toneClass = "bg-[#ecdb26] text-[#151515]";
+                dtText = `Due ${fds(x.due)}`;
+              }
+
+              return (
+                <div
+                  key={stage.k}
+                  className={`rounded-[14px] p-2.5 min-w-0 flex flex-col justify-between transition-all ${toneClass}`}
+                >
+                  <div>
+                    <span className="font-mono text-[11px] font-medium opacity-60 block leading-none">
+                      {pad(idx + 1)}
+                    </span>
+                    <div className="font-bold text-[12.5px] leading-snug mt-1.5 truncate">
+                      {stage.s}
+                    </div>
+                  </div>
+                  <div className="mt-2.5">
+                    <div className="text-[11px] opacity-85 leading-tight truncate">
+                      {dtText}
+                    </div>
+                    <div className="text-[10.5px] opacity-60 mt-0.5">
+                      {x.status === "na" ? "—" : dayz(x.days)}
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         </div>
       </section>
 
-      {/* Visual 9-stage tracker */}
-      <div className="trackwrap">
-        <div className="track">
-          {tl.steps.map((r, i) => {
-            const g = STAGES[i];
-            let cls = "";
-            let dt = "";
+      {/* ============================================================== */}
+      {/* 3. TWO-COLUMN LAYOUT: STEPS (LEFT) + 5 ASIDE CARDS (RIGHT)     */}
+      {/* ============================================================== */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        {/* ============================================================ */}
+        {/* LEFT COLUMN: 10 STEPS                                         */}
+        {/* ============================================================ */}
+        <section className="lg:col-span-7 xl:col-span-8 space-y-3">
+          <h2 className="text-[13px] font-bold text-[#76746d] uppercase tracking-wider mb-2">
+            Steps · each one signed by the person who did it
+          </h2>
 
-            if (r.status === "ontime") {
-              cls = "d";
-              dt = "✓ " + fd(r.doneOn);
-            } else if (r.status === "late") {
-              cls = "d late";
-              dt = fd(r.doneOn) + " · +" + r.late + "d";
-            } else if (r.status === "na") {
-              cls = "na";
-              dt = "N/A";
-            } else if (r.status === "overdue") {
-              cls = "c od";
-              dt = "Overdue +" + r.late + "d";
-            } else if (r.status === "today") {
-              cls = "c";
-              dt = "Due today";
-            } else if (r.status === "due") {
-              cls = "c";
-              dt = "Due " + fd(r.due);
-            } else {
-              dt = "By " + fd(r.due);
-            }
+          <div className="space-y-3">
+            {STAGES.map((g, idx) => {
+              const rStep = tl.steps[idx];
+              const d = (order.stages || {})[g.k];
+              const isDone = d && d.st === "done";
+              const isNa = d && d.st === "na";
+              const isCur = idx === ci && !fin && order.status !== "cancelled";
+              const isOverdue = rStep?.status === "overdue";
+              const isLate = rStep?.status === "late";
 
-            return (
-              <div key={g.k} className={`tc ${cls}`}>
-                <div className="n">{pad(i + 1)}</div>
-                <div className="l">{g.s}</div>
-                <div className="dt">{dt}</div>
-                <div className="dy">{r.status === "na" ? "\u00A0" : dayz(r.days)}</div>
-              </div>
-            );
-          })}
-        </div>
-      </div>
+              // Step team members
+              const stepMemberIds = ((order.stepTeam || {})[g.k] || []).filter((id) => members[id]);
 
-      {/* Performance strip */}
-      <div className="perf">
-        <div>
-          <span>Performance</span>
-          <b className={pf.rating.c ? `${pf.rating.c}-t` : ""}>
-            {pf.score == null ? "—" : `${pf.score}% · ${pf.rating.l}`}
-          </b>
-          <small>
-            {pf.score == null
-              ? "Shows after the first step is signed"
-              : `${pf.ok} of ${pf.ev} steps on time`}
-          </small>
-        </div>
+              // Step tasks
+              const stepTasks = projectTasks.filter((t) => t.step === g.k);
 
-        <div>
-          <span>Current step</span>
-          {fin ? (
-            <b className="ok-t">Completed</b>
-          ) : order.status === "cancelled" ? (
-            <b>Cancelled</b>
-          ) : cs ? (
-            <b className={cs.status === "overdue" ? "bad-t" : cs.status === "today" ? "warn-t" : ""}>
-              {cs.status === "overdue"
-                ? `Overdue by ${dayz(cs.late)}`
-                : cs.status === "today"
-                ? "Due today"
-                : `${dayz(-cs.late)} left`}
-            </b>
-          ) : (
-            <b>—</b>
-          )}
-          <small>
-            {fin
-              ? "All steps completed"
-              : cs
-              ? `${STAGES[cs.i]?.s} · due ${fd(cs.due)}`
-              : ""}
-          </small>
-        </div>
+              // Step files
+              const stepFiles = (order.files || []).filter((f) => f.step === g.k);
 
-        <div>
-          <span>{fin ? "Handed over" : "Planned handover"}</span>
-          <b className={lateEnd ? "bad-t" : ""}>{fd(tl.end)}</b>
-          <small>
-            {tl.total}-day plan
-            {order.handoverBy ? ` · target ${fd(order.handoverBy)}` : ""}
-            {lateEnd ? " · after target" : ""}
-          </small>
-        </div>
+              // Custom fields kv
+              const fieldKeys = g.f || [];
 
-        <div>
-          <button className="btn sm" onClick={onOpenTimelineModal}>
-            Edit timeline
-          </button>
-        </div>
-      </div>
+              // --- CASE 1: CURRENT ACTIVE STEP ---
+              if (isCur) {
+                const cardBg = isOverdue ? "bg-[#f3c7ee]" : "bg-[#ecdb26]";
+                const circleBg = isOverdue ? "bg-[#dc3c3d] text-white" : "bg-white text-[#151515]";
 
-      {/* 2-Column Detail Grid */}
-      <div className="dgrid">
-        {/* Left Column: 9 Stage Cards */}
-        <section>
-          <h2 className="colhead">Order progress · signed steps</h2>
-          <div className="steps">
-            {STAGES.map((g, i) => {
-              const r = tl.steps[i];
-              const d = st[g.k];
-              const done = d && d.st === "done";
-              const na = d && d.st === "na";
-              const isCurrent = i === ci && !fin && order.status !== "cancelled";
-              const isOverdue = isCurrent && r.status === "overdue";
+                return (
+                  <article
+                    key={g.k}
+                    className={`rounded-[20px] p-5 shadow-xs transition-all ${cardBg}`}
+                  >
+                    <div className="flex items-start gap-4">
+                      {/* Step Number Circle */}
+                      <div
+                        className={`w-9 h-9 rounded-full ${circleBg} font-mono font-bold text-[12.5px] grid place-items-center flex-none shadow-xs`}
+                      >
+                        {pad(idx + 1)}
+                      </div>
 
-              let articleClass = "stage";
-              if (done) articleClass += r && r.status === "late" ? " d lt" : " d";
-              else if (na) articleClass += " na";
-              else if (isCurrent) articleClass += isOverdue ? " c odc" : " c";
-              else articleClass += " f";
+                      {/* Step Body */}
+                      <div className="flex-1 min-w-0 space-y-3">
+                        {/* Header: Title + Team chip */}
+                        <div className="flex items-start justify-between gap-3 flex-wrap">
+                          <h3 className="text-[16px] font-bold text-[#151515] leading-tight">
+                            {g.t}
+                          </h3>
+                          <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-white/80 text-[#151515]">
+                            {g.team}
+                          </span>
+                        </div>
 
-              return (
-                <article key={g.k} className={articleClass}>
-                  <div className="sn">{pad(i + 1)}</div>
+                        {/* Waiting message */}
+                        <p className="text-[14px] text-[#151515]">
+                          Waiting for <b>{g.team}</b>: {g.todo.toLowerCase()}.
+                          {order.status === "hold" && (
+                            <span className="ml-2 text-xs font-bold px-2 py-0.5 rounded-full bg-[#dedcd4]">
+                              Project on hold
+                            </span>
+                          )}
+                        </p>
 
-                  <div>
-                    {/* Header */}
-                    <div className="sh">
-                      <h3>{g.t}</h3>
-                      <span className="team">{g.team}</span>
-                    </div>
+                        {/* Timeline info line with badge */}
+                        <div className="flex items-center gap-2 text-[12.5px] text-[#151515]/75 flex-wrap">
+                          <span>
+                            Allowed {dayz(rStep.days)} · Started {fd(rStep.start)}
+                            {rStep.due ? ` · Due ${fd(rStep.due)}` : ""}
+                          </span>
+                          {isOverdue ? (
+                            <span className="bg-[#dc3c3d] text-white font-bold text-[11px] px-2.5 py-0.5 rounded-full">
+                              Overdue by {dayz(rStep.late)}
+                            </span>
+                          ) : rStep.status === "today" ? (
+                            <span className="bg-white text-[#151515] font-bold text-[11px] px-2.5 py-0.5 rounded-full shadow-xs">
+                              Due today
+                            </span>
+                          ) : (
+                            <span className="bg-white text-[#151515] font-bold text-[11px] px-2.5 py-0.5 rounded-full shadow-xs">
+                              {dayz(-rStep.late)} left
+                            </span>
+                          )}
+                        </div>
 
-                    {/* Stage Done View */}
-                    {done && (
-                      <>
-                        <dl className="kv">
-                          <div>
-                            <dt>{g.dl}</dt>
-                            <dd>{fd(d.date)}</dd>
+                        {/* Step team row */}
+                        <div className="flex items-center gap-2 flex-wrap pt-1">
+                          <span className="text-[12px] font-bold text-[#151515]/70 mr-1">
+                            Step team
+                          </span>
+                          {stepMemberIds.length > 0 ? (
+                            stepMemberIds.map((mid) => (
+                              <span
+                                key={mid}
+                                className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full bg-white/80 text-[12px] font-semibold text-[#151515]"
+                              >
+                                <span
+                                  className="w-4 h-4 rounded-full text-white text-[8px] font-bold grid place-items-center"
+                                  style={{ background: hue(mid) }}
+                                >
+                                  {initials(members[mid]?.name)}
+                                </span>
+                                <span>{members[mid]?.name}</span>
+                              </span>
+                            ))
+                          ) : (
+                            <span className="text-[12px] font-medium text-[#151515]/70">
+                              No one assigned
+                            </span>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => onOpenStepTeamModal && onOpenStepTeamModal(g.k)}
+                            className="h-7 px-3 rounded-full bg-white hover:bg-neutral-50 text-[12px] font-semibold text-[#151515] inline-flex items-center gap-1 transition shadow-xs"
+                          >
+                            <Icon name="plus" size={12} />
+                            <span>{stepMemberIds.length > 0 ? "Add / remove" : "Add member"}</span>
+                          </button>
+                        </div>
+
+                        {/* Tasks row */}
+                        <div className="space-y-2 pt-1">
+                          <div className="flex items-center gap-2">
+                            <span className="text-[12px] font-bold text-[#151515]/70 mr-1">
+                              Tasks &amp; dates {stepTasks.length > 0 && `· ${stepTasks.length}`}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={onOpenTaskModal}
+                              className="h-7 px-3 rounded-full bg-white hover:bg-neutral-50 text-[12px] font-semibold text-[#151515] inline-flex items-center gap-1 transition shadow-xs"
+                            >
+                              <Icon name="plus" size={12} />
+                              <span>Add task</span>
+                            </button>
                           </div>
-                          {g.f.map((fl) => {
+                          {stepTasks.length > 0 && (
+                            <div className="space-y-1.5 bg-white/50 p-2.5 rounded-xl">
+                              {stepTasks.map((t) => (
+                                <div key={t.id || t.taskId} className="flex items-center gap-2 text-xs">
+                                  <button
+                                    type="button"
+                                    onClick={() => onToggleTask && onToggleTask(t.id || t.taskId, !t.done)}
+                                    className={`w-4 h-4 rounded-full border border-black/30 flex items-center justify-center ${
+                                      t.done ? "bg-[#151515] text-white" : "bg-white"
+                                    }`}
+                                  >
+                                    {t.done && <Icon name="check" size={10} />}
+                                  </button>
+                                  <span className={t.done ? "line-through text-black/50" : "font-medium"}>
+                                    {t.title}
+                                  </span>
+                                  <span className="text-black/50 ml-auto">{fd(t.date)}</span>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Files & photos row */}
+                        <div className="space-y-1.5 pt-1">
+                          <div className="flex items-center gap-2">
+                            <span className="text-[12px] font-bold text-[#151515]/70 mr-1">
+                              Files &amp; photos {stepFiles.length > 0 && `· ${stepFiles.length}`}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => triggerUpload(g.k)}
+                              className="h-7 px-3 rounded-full bg-white hover:bg-neutral-50 text-[12px] font-semibold text-[#151515] inline-flex items-center gap-1 transition shadow-xs"
+                            >
+                              <Icon name="upload" size={12} />
+                              <span>Upload</span>
+                            </button>
+                          </div>
+                          <p className="text-[12px] text-[#151515]/65 leading-relaxed">
+                            Drop files here or press Upload. Photos are saved as JPG (PNG/WEBP are converted), videos MP4, documents PDF. Up to 20 MB each.
+                          </p>
+                        </div>
+
+                        {/* Actions buttons */}
+                        <div className="flex items-center gap-2.5 pt-2 flex-wrap">
+                          <button
+                            type="button"
+                            onClick={() => onOpenStageModal(g.k, "sign")}
+                            className="px-5 py-2 rounded-full bg-[#151515] text-white hover:bg-black font-semibold text-[13.5px] inline-flex items-center gap-2 transition shadow-xs"
+                          >
+                            <Icon name="check" size={16} />
+                            <span>Sign &amp; mark done</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => onOpenNaModal(g.k)}
+                            className="px-5 py-2 rounded-full bg-white hover:bg-neutral-50 text-[#151515] font-semibold text-[13.5px] transition shadow-xs border border-transparent"
+                          >
+                            Not applicable
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </article>
+                );
+              }
+
+              // --- CASE 2: SIGNED DONE STEP ---
+              if (isDone) {
+                return (
+                  <article
+                    key={g.k}
+                    className="bg-white rounded-[20px] p-5 shadow-xs border border-[#eae8e0]/70 transition-all"
+                  >
+                    <div className="flex items-start gap-4">
+                      {/* Step Number Circle: Black for Done */}
+                      <div className="w-9 h-9 rounded-full bg-[#151515] text-white font-mono font-bold text-[12.5px] grid place-items-center flex-none">
+                        {pad(idx + 1)}
+                      </div>
+
+                      {/* Step Body */}
+                      <div className="flex-1 min-w-0 space-y-2.5">
+                        {/* Header: Title + Team chip */}
+                        <div className="flex items-start justify-between gap-3 flex-wrap">
+                          <h3 className="text-[16px] font-bold text-[#151515] leading-tight">
+                            {g.t}
+                          </h3>
+                          <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-[#f4f3ef] text-[#151515]">
+                            {g.team}
+                          </span>
+                        </div>
+
+                        {/* Step team row */}
+                        {stepMemberIds.length > 0 && (
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="text-[12px] font-bold text-[#76746d] mr-1">
+                              Step team:
+                            </span>
+                            {stepMemberIds.map((mid) => (
+                              <span
+                                key={mid}
+                                className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#151515]"
+                              >
+                                {members[mid]?.name}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+
+                        {/* KV list of signed fields */}
+                        <dl className="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-2 pt-1 text-[13px]">
+                          <div>
+                            <dt className="text-[12px] text-[#76746d]">{g.dl}</dt>
+                            <dd className="font-semibold text-[#151515] mt-0.5">{fd(d.date)}</dd>
+                          </div>
+                          {fieldKeys.map((fl) => {
                             const val = (d.f || {})[fl.k];
-                            const disp = fieldVal(fl, val);
-                            if (!disp) return null;
-                            const isMono =
-                              fl.k === "tracking" ||
-                              fl.k === "piNo" ||
-                              fl.k === "vendorInv" ||
-                              fl.k === "lr";
+                            const sv = fieldVal(fl, val);
+                            if (!sv) return null;
                             return (
                               <div key={fl.k}>
-                                <dt>
-                                  {fl.l}
-                                  {fl.i ? <em>internal</em> : null}
-                                </dt>
-                                <dd className={isMono ? "mono" : ""}>{disp}</dd>
+                                <dt className="text-[12px] text-[#76746d]">{fl.l}</dt>
+                                <dd className="font-semibold text-[#151515] mt-0.5 truncate">{sv}</dd>
                               </div>
                             );
                           })}
                         </dl>
 
-                        {/* Timeline Information BELOW the fields */}
-                        {r.status === "ontime" && (
-                          <div className="tline">
-                            Allowed {dayz(r.days)} · Due {fd(r.due)} · Done {fd(r.doneOn)}{" "}
-                            <span className="badge ok">On time</span>
-                          </div>
-                        )}
-                        {r.status === "late" && (
-                          <div className="tline">
-                            Allowed {dayz(r.days)} · Due {fd(r.due)} · Done {fd(r.doneOn)}{" "}
-                            <span className="badge bad">Late by {dayz(r.late)} · Poor</span>
-                          </div>
-                        )}
-
-                        {d.note && <p className="note">{d.note}</p>}
-
-                        <div className="stamp">
-                          <b>✓ SIGNED</b> {nm(d.by)} · {fdt(d.at)}
+                        {/* Timeline info */}
+                        <div className="text-[12.5px] text-[#76746d] flex items-center gap-2 pt-1">
+                          <span>
+                            Allowed {dayz(rStep.days)} · Due {fd(rStep.due)} · Done {fd(d.date)}
+                          </span>
+                          {isLate ? (
+                            <span className="text-[#dc3c3d] font-bold bg-[#f3c7ee] text-[11px] px-2 py-0.5 rounded-full">
+                              Late by {dayz(rStep.late)} · Poor
+                            </span>
+                          ) : (
+                            <span className="text-[#0aac23] font-bold bg-[#e8f7ea] text-[11px] px-2 py-0.5 rounded-full">
+                              On time
+                            </span>
+                          )}
                         </div>
 
-                        {d.ea && (
-                          <span className="edited">
-                            Details edited by {nm(d.eb)} · {fdt(d.ea)}
-                          </span>
+                        {/* Remarks note if any */}
+                        {d.note && (
+                          <div className="p-2.5 rounded-xl bg-[#f4f3ef] text-[13px] text-[#151515] leading-relaxed">
+                            {d.note}
+                          </div>
                         )}
 
-                        <div className="sact">
+                        {/* Signed Stamp */}
+                        <div className="pt-1">
+                          <span className="inline-flex items-center gap-1.5 border border-dashed border-[#0aac23] text-[#0aac23] bg-[#e8f7ea] font-mono text-[12px] px-3 py-1 rounded-[10px] font-semibold">
+                            <b>✓ SIGNED</b> {nm(d.by)} · {fdt(d.at)}
+                          </span>
+                        </div>
+
+                        {/* Action buttons: Edit details & Reopen */}
+                        <div className="flex items-center gap-2 pt-1">
                           <button
-                            className="btn sm"
+                            type="button"
                             onClick={() => onOpenStageModal(g.k, "edit")}
+                            className="px-3 py-1 rounded-full border border-[#dedcd4] bg-white hover:bg-[#f4f3ef] text-[12px] font-semibold text-[#151515] transition"
                           >
                             Edit details
                           </button>
                           <button
-                            className="btn sm ghost"
+                            type="button"
                             onClick={() => onOpenReopenModal(g.k)}
+                            className="px-3 py-1 rounded-full border border-[#dedcd4] bg-white hover:bg-[#f4f3ef] text-[12px] font-semibold text-[#151515] transition"
                           >
                             Reopen step
                           </button>
                         </div>
-                      </>
-                    )}
+                      </div>
+                    </div>
+                  </article>
+                );
+              }
 
-                    {/* Stage N/A View */}
-                    {na && (
-                      <>
-                        {d.note && <p className="note">{d.note}</p>}
-                        <div className="stamp">
-                          <b>NOT APPLICABLE</b> {nm(d.by)} · {fdt(d.at)}
+              // --- CASE 3: NOT APPLICABLE STEP ---
+              if (isNa) {
+                return (
+                  <article
+                    key={g.k}
+                    className="bg-white/80 rounded-[20px] p-5 shadow-xs border border-dashed border-[#dedcd4] transition-all"
+                  >
+                    <div className="flex items-start gap-4">
+                      <div className="w-9 h-9 rounded-full bg-[#eae8e0] text-[#76746d] font-mono font-bold text-[12.5px] grid place-items-center flex-none">
+                        {pad(idx + 1)}
+                      </div>
+                      <div className="flex-1 min-w-0 space-y-2">
+                        <div className="flex items-start justify-between gap-3">
+                          <h3 className="text-[16px] font-bold text-[#76746d] line-through">
+                            {g.t}
+                          </h3>
+                          <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-[#f4f3ef] text-[#76746d]">
+                            N/A
+                          </span>
                         </div>
-                        <div className="sact">
+                        {d.note && (
+                          <p className="text-[13px] text-[#76746d] italic">{d.note}</p>
+                        )}
+                        <div>
+                          <span className="inline-flex items-center gap-1.5 border border-dashed border-[#dedcd4] text-[#76746d] bg-[#f4f3ef] font-mono text-[12px] px-3 py-1 rounded-[10px] font-semibold">
+                            <b>NOT APPLICABLE</b> {nm(d.by)} · {fdt(d.at)}
+                          </span>
+                        </div>
+                        <div className="pt-1">
                           <button
-                            className="btn sm ghost"
+                            type="button"
                             onClick={() => onOpenReopenModal(g.k)}
+                            className="px-3 py-1 rounded-full border border-[#dedcd4] bg-white hover:bg-[#f4f3ef] text-[12px] font-semibold text-[#151515] transition"
                           >
                             Reopen step
                           </button>
                         </div>
-                      </>
-                    )}
+                      </div>
+                    </div>
+                  </article>
+                );
+              }
 
-                    {/* Stage Current / Open View */}
-                    {isCurrent && (
-                      <>
-                        <p className="wait">
-                          Waiting for <b>{g.team}</b>: {g.todo.toLowerCase()}.
-                          {order.status === "hold" && (
-                            <span className="pill hold ml-2">Order on hold</span>
-                          )}
-                        </p>
+              // --- CASE 4: FUTURE STEP ---
+              return (
+                <article
+                  key={g.k}
+                  className="rounded-[20px] p-5 border border-dashed border-[#dedcd4] bg-transparent transition-all"
+                >
+                  <div className="flex items-start gap-4">
+                    {/* Grey Number Circle */}
+                    <div className="w-9 h-9 rounded-full bg-[#f4f3ef] text-[#76746d] font-mono font-bold text-[12.5px] grid place-items-center flex-none">
+                      {pad(idx + 1)}
+                    </div>
 
-                        {r.status === "overdue" && (
-                          <div className="tline">
-                            Allowed {dayz(r.days)} · Started {fd(r.start)} · Due {fd(r.due)}{" "}
-                            <span className="badge bad">Overdue by {dayz(r.late)}</span>
-                          </div>
-                        )}
-                        {r.status === "today" && (
-                          <div className="tline">
-                            Allowed {dayz(r.days)} · Started {fd(r.start)}{" "}
-                            <span className="badge warn">Due today</span>
-                          </div>
-                        )}
-                        {r.status === "due" && (
-                          <div className="tline">
-                            Allowed {dayz(r.days)} · Started {fd(r.start)} · Due {fd(r.due)}{" "}
-                            <span className="badge">{dayz(-r.late)} left</span>
-                          </div>
-                        )}
+                    {/* Step Body */}
+                    <div className="flex-1 min-w-0 space-y-2">
+                      <div className="flex items-start justify-between gap-3 flex-wrap">
+                        <h3 className="text-[16px] font-bold text-[#76746d] leading-tight">
+                          {g.t}
+                        </h3>
+                        <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-[#f4f3ef] text-[#76746d]">
+                          {g.team}
+                        </span>
+                      </div>
 
-                        {d && d.st === "open" && d.ra && (
-                          <span className="edited">
-                            Reopened by {nm(d.ro)} · {fdt(d.ra)}
+                      {/* Timeline expected */}
+                      <p className="text-[12.5px] text-[#76746d]">
+                        Allowed {dayz(rStep?.days || tl.plan[idx])} · Expected by {fd(rStep?.due)}
+                      </p>
+
+                      {/* Step team */}
+                      <div className="flex items-center gap-2 flex-wrap pt-0.5">
+                        <span className="text-[12px] font-bold text-[#76746d] mr-1">
+                          Step team
+                        </span>
+                        {stepMemberIds.length > 0 ? (
+                          stepMemberIds.map((mid) => (
+                            <span
+                              key={mid}
+                              className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#151515]"
+                            >
+                              {members[mid]?.name}
+                            </span>
+                          ))
+                        ) : (
+                          <span className="text-[12px] font-medium text-[#76746d]">
+                            No one assigned
                           </span>
                         )}
-
-                        <div className="sact">
-                          <button
-                            className="btn primary"
-                            onClick={() => onOpenStageModal(g.k, "sign")}
-                          >
-                            Sign &amp; mark done
-                          </button>
-                          <button
-                            className="btn ghost"
-                            onClick={() => onOpenNaModal(g.k)}
-                          >
-                            Not applicable
-                          </button>
-                        </div>
-                      </>
-                    )}
-
-                    {/* Future Stage View */}
-                    {!done && !na && !isCurrent && (
-                      <div className="tline">
-                        Allowed {dayz(r.days)} · Expected by {fd(r.due)}
+                        <button
+                          type="button"
+                          onClick={() => onOpenStepTeamModal && onOpenStepTeamModal(g.k)}
+                          className="h-6 px-2.5 rounded-full border border-[#dedcd4] bg-white hover:bg-[#f4f3ef] text-[11px] font-semibold text-[#151515] inline-flex items-center gap-1 transition"
+                        >
+                          <Icon name="plus" size={10} />
+                          <span>Add member</span>
+                        </button>
                       </div>
-                    )}
+
+                      {/* Add task button */}
+                      <div className="pt-0.5">
+                        <button
+                          type="button"
+                          onClick={onOpenTaskModal}
+                          className="h-6 px-2.5 rounded-full border border-[#dedcd4] bg-white hover:bg-[#f4f3ef] text-[11px] font-semibold text-[#151515] inline-flex items-center gap-1 transition"
+                        >
+                          <Icon name="plus" size={10} />
+                          <span>Add task</span>
+                        </button>
+                      </div>
+                    </div>
                   </div>
                 </article>
               );
@@ -373,76 +784,214 @@ export default function OrderDetailView({
           </div>
         </section>
 
-        {/* Right Column: Aside Cards Matching Image 1 */}
-        <aside>
-          {/* Project file Card */}
-          <div className="card">
-            <h4>
-              <span>Project file</span>
-              <button className="linkbtn" onClick={onEditOrder}>
+        {/* ============================================================ */}
+        {/* RIGHT COLUMN: 5 ASIDE CARDS                                  */}
+        {/* ============================================================ */}
+        <aside className="lg:col-span-5 xl:col-span-4 space-y-4">
+          {/* 1. PROJECT TEAM CARD */}
+          <div className="bg-white rounded-[20px] p-5 shadow-xs border border-[#eae8e0]/60 space-y-3.5">
+            <div className="flex items-center justify-between">
+              <h4 className="text-[15px] font-bold text-[#151515]">Project team</h4>
+              <button
+                type="button"
+                onClick={onOpenTeamModal}
+                className="w-6 h-6 rounded-full bg-[#f4f3ef] hover:bg-[#eae8e0] text-[#151515] flex items-center justify-center transition shadow-xs"
+                title="Add or remove team members"
+                aria-label="Add or remove team members"
+              >
+                <Icon name="plus" size={13} />
+              </button>
+            </div>
+
+            {teamMemberIds.length === 0 ? (
+              <p className="text-[13px] text-[#76746d]">
+                No one added yet. Add the people working on this project; they will see it and can be given its tasks.
+              </p>
+            ) : (
+              <ul className="space-y-3">
+                {teamMemberIds.map((mid) => {
+                  const m = members[mid];
+                  if (!m) return null;
+                  const stepNums = STAGES.map((g, i) =>
+                    ((order.stepTeam || {})[g.k] || []).indexOf(mid) >= 0 ? i + 1 : 0
+                  ).filter(Boolean);
+
+                  return (
+                    <li key={mid} className="flex items-center gap-3">
+                      <span
+                        className="w-[34px] h-[34px] rounded-full text-white text-[11px] font-bold grid place-items-center flex-none border-2 border-white shadow-xs"
+                        style={{ background: hue(mid) }}
+                      >
+                        {initials(m.name)}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <b className="text-[14px] font-semibold text-[#151515] block leading-tight truncate">
+                          {m.name}
+                        </b>
+                        <small className="text-[12px] text-[#76746d] block truncate">
+                          {m.team || m.role}
+                          {stepNums.length > 0 && ` · step ${stepNums.join(", ")}`}
+                          {m.active === false && " · inactive"}
+                        </small>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+
+          {/* 2. TASKS CARD */}
+          <div className="bg-white rounded-[20px] p-5 shadow-xs border border-[#eae8e0]/60 space-y-3.5">
+            <div className="flex items-center justify-between">
+              <h4 className="text-[15px] font-bold text-[#151515]">Tasks</h4>
+              <button
+                type="button"
+                onClick={onOpenTaskModal}
+                className="h-7 px-3 rounded-full border border-[#dedcd4] bg-white hover:bg-[#f4f3ef] text-[12px] font-semibold text-[#151515] inline-flex items-center gap-1 transition shadow-xs"
+              >
+                <Icon name="plus" size={12} />
+                <span>Add task</span>
+              </button>
+            </div>
+
+            {projectTasks.length === 0 ? (
+              <p className="text-[13px] text-[#76746d]">No tasks for this project yet.</p>
+            ) : (
+              <ul className="divide-y divide-[#eae8e0]/60 -my-1">
+                {projectTasks.slice(0, 8).map((t) => {
+                  const late = !t.done && t.date < new Date().toISOString().slice(0, 10);
+                  const isDone = !!t.done;
+                  const firstAssignee = (t.assignees || [])[0];
+
+                  return (
+                    <li key={t.id || t.taskId} className="py-2.5 flex items-center gap-3">
+                      <button
+                        type="button"
+                        onClick={() => onToggleTask && onToggleTask(t.id || t.taskId, !isDone)}
+                        className={`w-6 h-6 rounded-full border flex items-center justify-center transition flex-none ${
+                          isDone
+                            ? "bg-[#151515] border-[#151515] text-white"
+                            : "border-[#dedcd4] hover:border-[#151515] bg-white text-transparent"
+                        }`}
+                        aria-pressed={isDone}
+                      >
+                        <Icon name="check" size={12} />
+                      </button>
+
+                      <div className="flex-1 min-w-0 text-left">
+                        <b
+                          className={`text-[13.5px] font-semibold block leading-tight truncate ${
+                            isDone ? "line-through text-[#76746d]" : "text-[#151515]"
+                          }`}
+                        >
+                          {t.title}
+                        </b>
+                        <small
+                          className={`text-[12px] block leading-tight truncate ${
+                            late ? "text-[#dc3c3d] font-semibold" : "text-[#76746d]"
+                          }`}
+                        >
+                          {late && "Overdue · "}
+                          {fd(t.date)}
+                          {t.time && ` · ${t.time}`}
+                        </small>
+                      </div>
+
+                      {firstAssignee && members[firstAssignee] && (
+                        <span
+                          className="w-[26px] h-[26px] rounded-full text-white text-[9.5px] font-bold grid place-items-center flex-none border-2 border-white shadow-xs"
+                          style={{ background: hue(firstAssignee) }}
+                          title={members[firstAssignee]?.name}
+                        >
+                          {initials(members[firstAssignee]?.name)}
+                        </span>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+
+            <p className="text-[12px] text-[#76746d] pt-1">
+              {openTasksCount} open of {projectTasks.length} ·{" "}
+              <Link href="/calendar" className="text-[#151515] underline font-medium hover:text-black">
+                Open calendar
+              </Link>
+            </p>
+          </div>
+
+          {/* 3. PROJECT DETAILS CARD */}
+          <div className="bg-white rounded-[20px] p-5 shadow-xs border border-[#eae8e0]/60 space-y-3.5">
+            <div className="flex items-center justify-between">
+              <h4 className="text-[15px] font-bold text-[#151515]">Project details</h4>
+              <button
+                type="button"
+                onClick={onEditOrder}
+                className="text-[12px] font-semibold text-[#151515] underline hover:text-black"
+              >
                 Edit
               </button>
-            </h4>
+            </div>
 
-            <dl className="info">
+            {/* Info Key-Values */}
+            <dl className="grid grid-cols-[96px_minmax(0,1fr)] gap-y-2 text-[13.5px]">
               {c.contact && (
                 <>
-                  <dt>Contact</dt>
-                  <dd>{c.contact}</dd>
+                  <dt className="text-[#76746d]">Contact</dt>
+                  <dd className="font-semibold text-[#151515] truncate">{c.contact}</dd>
                 </>
               )}
               {c.phone && (
                 <>
-                  <dt>Phone</dt>
-                  <dd>{c.phone}</dd>
+                  <dt className="text-[#76746d]">Phone</dt>
+                  <dd className="font-semibold text-[#151515] truncate">{c.phone}</dd>
                 </>
               )}
               {c.email && (
                 <>
-                  <dt>Email</dt>
-                  <dd>{c.email}</dd>
+                  <dt className="text-[#76746d]">Email</dt>
+                  <dd className="font-semibold text-[#151515] truncate">{c.email}</dd>
                 </>
               )}
               {c.gst && (
                 <>
-                  <dt>GST no.</dt>
-                  <dd>{c.gst}</dd>
+                  <dt className="text-[#76746d]">GST no.</dt>
+                  <dd className="font-semibold text-[#151515] font-mono truncate">{c.gst}</dd>
                 </>
               )}
               {c.billing && (
                 <>
-                  <dt>Billing</dt>
-                  <dd>{c.billing}</dd>
+                  <dt className="text-[#76746d]">Billing</dt>
+                  <dd className="font-semibold text-[#151515] text-xs leading-relaxed">{c.billing}</dd>
                 </>
               )}
-              <dt>Site</dt>
-              <dd>{[s.address, s.city, s.state].filter(Boolean).join(", ") || "—"}</dd>
-
-              {s.area ? (
+              <dt className="text-[#76746d]">Site</dt>
+              <dd className="font-semibold text-[#151515]">
+                {[s.address, s.city, s.state].filter(Boolean).join(", ") || "—"}
+              </dd>
+              {s.area && (
                 <>
-                  <dt>Area</dt>
-                  <dd>{s.area} sq ft</dd>
+                  <dt className="text-[#76746d]">Area</dt>
+                  <dd className="font-semibold text-[#151515]">{s.area} sq ft</dd>
                 </>
-              ) : null}
-
+              )}
               {order.dealDate && (
                 <>
-                  <dt>Deal date</dt>
-                  <dd>{fd(order.dealDate)}</dd>
+                  <dt className="text-[#76746d]">Deal date</dt>
+                  <dd className="font-semibold text-[#151515]">{fd(order.dealDate)}</dd>
                 </>
               )}
-
               {order.handoverBy && (
                 <>
-                  <dt>Target</dt>
-                  <dd>{fd(order.handoverBy)}</dd>
+                  <dt className="text-[#76746d]">Target</dt>
+                  <dd className="font-semibold text-[#151515]">{fd(order.handoverBy)}</dd>
                 </>
               )}
-
               {order.createdAt && (
                 <>
-                  <dt>Created</dt>
-                  <dd>
+                  <dt className="text-[#76746d]">Created</dt>
+                  <dd className="font-semibold text-[#151515] text-xs">
                     {nm(order.createdBy)} · {fd(order.createdAt)}
                   </dd>
                 </>
@@ -451,171 +1000,117 @@ export default function OrderDetailView({
 
             {/* Product Chips */}
             {(order.products || []).length > 0 && (
-              <div className="pchips" style={{ marginTop: "10px" }}>
+              <div className="flex flex-wrap gap-1.5 pt-1">
                 {order.products.map((p) => (
-                  <span key={p} className="pc">
+                  <span
+                    key={p}
+                    className="inline-flex items-center px-3 py-1 rounded-full bg-[#f4f3ef] text-[11.5px] font-semibold text-[#151515]"
+                  >
                     {PL[p] || p}
                   </span>
                 ))}
               </div>
             )}
 
-            {/* Equipment Items List */}
+            {/* Items Table */}
             {(order.items || []).filter((it) => it.name).length > 0 && (
-              <>
-                <div className="sub">Items</div>
-                <div className="tblwrap">
-                  <table className="items">
+              <div className="space-y-2 pt-1 border-t border-[#eae8e0]/60">
+                <div className="text-[12px] font-bold text-[#76746d] uppercase tracking-wider">
+                  Items
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-[13px]">
                     <thead>
-                      <tr>
-                        <th>Item</th>
-                        <th>Qty</th>
-                        <th>Vendor</th>
+                      <tr className="border-b border-[#eae8e0] text-[#76746d] text-[11.5px]">
+                        <th className="pb-1.5 font-bold">Item</th>
+                        <th className="pb-1.5 font-bold text-right pr-2">Qty</th>
+                        <th className="pb-1.5 font-bold">Vendor</th>
                       </tr>
                     </thead>
-                    <tbody>
-                      {(order.items || [])
+                    <tbody className="divide-y divide-[#eae8e0]/50">
+                      {order.items
                         .filter((it) => it.name)
                         .map((it, idx) => (
-                          <tr key={idx}>
-                            <td>
+                          <tr key={idx} className="py-1.5">
+                            <td className="py-1.5 pr-2 font-medium">
                               {it.name}
                               {it.note && (
-                                <>
-                                  <br />
-                                  <span className="muted text-xs">{it.note}</span>
-                                </>
+                                <span className="block text-[11px] text-[#76746d]">{it.note}</span>
                               )}
                             </td>
-                            <td className="q">{it.qty}</td>
-                            <td>{it.vendor || "—"}</td>
+                            <td className="py-1.5 text-right font-mono pr-2">{it.qty || 1}</td>
+                            <td className="py-1.5 text-[#76746d]">{it.vendor || "—"}</td>
                           </tr>
                         ))}
                     </tbody>
                   </table>
                 </div>
-              </>
+              </div>
             )}
 
-            {/* Promised to client */}
+            {/* Promised to Client */}
             {order.promises && (
-              <>
-                <div className="sub">Promised to client</div>
-                <div className="promise">{order.promises}</div>
-              </>
+              <div className="space-y-1.5 pt-1 border-t border-[#eae8e0]/60">
+                <div className="text-[12px] font-bold text-[#76746d] uppercase tracking-wider">
+                  Promised to client
+                </div>
+                <div className="bg-[#ecdb26] text-[#151515] p-3 rounded-xl text-[13.5px] font-medium leading-relaxed">
+                  {order.promises}
+                </div>
+              </div>
             )}
           </div>
 
-          {/* Payments Card */}
-          <div className="card">
-            <h4>
-              <span>Payments</span>
-              <button className="linkbtn" onClick={onOpenPaymentModal}>
-                + Add payment
+          {/* 4. ACTIVITY CARD */}
+          <div className="bg-white rounded-[20px] p-5 shadow-xs border border-[#eae8e0]/60 space-y-3.5">
+            <div className="flex items-center justify-between">
+              <h4 className="text-[15px] font-bold text-[#151515]">Activity</h4>
+              <button
+                type="button"
+                onClick={onOpenNoteModal}
+                className="h-7 px-3 rounded-full border border-[#dedcd4] bg-white hover:bg-[#f4f3ef] text-[12px] font-semibold text-[#151515] inline-flex items-center gap-1 transition shadow-xs"
+              >
+                <Icon name="plus" size={12} />
+                <span>Add note</span>
               </button>
-            </h4>
-
-            <div className="money">
-              <div>
-                <span>Order value incl. GST</span>
-                <b>{inr(tot || null)}</b>
-              </div>
-              <div>
-                <span>Received</span>
-                <b>{inr(paid)}</b>
-              </div>
-              <div className={`bal ${tot && balance <= 0 ? "zero" : ""}`}>
-                <span>Balance</span>
-                <b>{tot ? inr(balance) : "—"}</b>
-              </div>
             </div>
 
-            {order.value && num(order.value.amount) != null && (
-              <p className="hint" style={{ margin: "-4px 0 8px" }}>
-                {inr(order.value.amount)} + GST {order.value.gst || 0}%
-              </p>
-            )}
-
-            {pays.length > 0 ? (
-              <ul className="plist">
-                {pays.map((p) => (
-                  <li key={p.id}>
-                    <div>
-                      {p.ptype || "Payment"} · {p.mode || ""}{" "}
-                      {p.ref ? `· ${p.ref}` : ""}
-                      <small>
-                        {fd(p.date)} · entered by {nm(p.by)}
-                      </small>
-                    </div>
-                    <div>
-                      <span className="amt">{inr(p.amount)}</span>{" "}
-                      <button
-                        className="linkbtn ml-2 text-rose-600"
-                        onClick={() => onDeletePayment(p.id)}
-                        aria-label="Remove payment"
-                      >
-                        Remove
-                      </button>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="hint">No payments entered yet.</p>
-            )}
-          </div>
-
-          {/* Activity Feed Card */}
-          <div className="card">
-            <h4>
-              <span>Activity</span>
-              <button className="linkbtn" onClick={onOpenNoteModal}>
-                + Add note
-              </button>
-            </h4>
-
             {logs.length === 0 ? (
-              <p className="hint">No activity yet.</p>
+              <p className="text-[13px] text-[#76746d]">No activity yet.</p>
             ) : (
-              <ul className="feed">
+              <ul className="space-y-3 max-h-[460px] overflow-y-auto pr-1">
                 {logs.map((l) => {
-                  let dot = "";
-                  let tag = null;
-                  let textNode = <span className="t">{l.text || ""}</span>;
-
-                  if (
-                    l.type === "stage" ||
-                    l.type === "na" ||
-                    l.type === "reopen" ||
-                    l.type === "created"
-                  ) {
-                    dot = "stage";
-                  }
-                  if (l.type === "note") {
-                    dot = l.kind === "client" ? "client" : l.kind === "issue" ? "issue" : "";
-                    tag = (
-                      <span className={`ktag ${l.kind || "client"}`}>
-                        {NOTE_TYPES[l.kind] || "Note"}
-                      </span>
-                    );
-                  }
-                  if (l.type === "payment") {
-                    dot = "pay";
-                    textNode = (
-                      <span className="t">
-                        Payment entered: <b>{inr(l.amount)}</b> · {l.ptype || ""} ·{" "}
-                        {l.mode || ""} ({fd(l.date)})
-                      </span>
-                    );
+                  let dotColor = "bg-[#dedcd4]";
+                  let tagClass = "bg-[#f4f3ef] text-[#151515]";
+                  if (l.type === "stage" || l.type === "na" || l.type === "reopen" || l.type === "created") {
+                    dotColor = "bg-[#0aac23]";
+                  } else if (l.type === "task") {
+                    dotColor = "bg-[#a895d6]";
+                  } else if (l.type === "note") {
+                    if (l.kind === "client") {
+                      dotColor = "bg-[#ecdb26]";
+                      tagClass = "bg-[#ecdb26] text-[#151515]";
+                    } else if (l.kind === "issue") {
+                      dotColor = "bg-[#dc3c3d]";
+                      tagClass = "bg-[#f3c7ee] text-[#dc3c3d]";
+                    }
                   }
 
                   return (
-                    <li key={l.id}>
-                      <span className={`dot ${dot ? "d-" + dot : ""}`}></span>
-                      <div>
-                        {tag}
-                        {textNode}
-                        <small>
+                    <li key={l.id || l.logId} className="flex items-start gap-2.5 text-[13px]">
+                      <span className={`w-2.5 h-2.5 rounded-full ${dotColor} mt-1.5 flex-none`} />
+                      <div className="flex-1 min-w-0">
+                        {l.kind && (
+                          <span
+                            className={`text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full mr-1.5 ${tagClass}`}
+                          >
+                            {NOTE_TYPES[l.kind] || l.kind}
+                          </span>
+                        )}
+                        <span className="text-[#151515] font-normal leading-relaxed break-words">
+                          {l.text}
+                        </span>
+                        <small className="block text-[11.5px] text-[#76746d] mt-0.5">
                           {nm(l.by)} · {fdt(l.at)}
                         </small>
                       </div>
@@ -626,59 +1121,77 @@ export default function OrderDetailView({
             )}
           </div>
 
-          {/* Terms & Conditions Card Matching Original HTML */}
-          <div className="card">
-            <h4>
-              <span>Terms &amp; conditions</span>
-              <button className="linkbtn" onClick={onEditOrder}>
+          {/* 5. TERMS & CONDITIONS CARD */}
+          <div className="bg-white rounded-[20px] p-5 shadow-xs border border-[#eae8e0]/60 space-y-3">
+            <div className="flex items-center justify-between">
+              <h4 className="text-[15px] font-bold text-[#151515]">Terms &amp; conditions</h4>
+              <button
+                type="button"
+                onClick={onEditOrder}
+                className="text-[12px] font-semibold text-[#151515] underline hover:text-black"
+              >
                 Change
               </button>
-            </h4>
+            </div>
 
             {(!order.tnc || order.tnc.length === 0) && !order.extraTerms ? (
-              <p className="hint">No T&amp;C attached to this order.</p>
+              <p className="text-[13px] text-[#76746d]">No T&amp;C attached to this project.</p>
             ) : (
-              <>
-                {(order.tnc || []).map((sec, idx) => (
-                  <details key={sec.key || idx} className="tn" open>
-                    <summary>{sec.title}</summary>
-                    <ol>
+              <div className="space-y-2">
+                {(order.tnc || []).map((sec, i) => (
+                  <details
+                    key={sec.key || i}
+                    className="border-t border-[#eae8e0] pt-2 text-[13px] group"
+                  >
+                    <summary className="font-bold text-[#151515] cursor-pointer hover:text-black list-none flex items-center justify-between">
+                      <span>▶ {sec.title}</span>
+                    </summary>
+                    <ol className="list-decimal pl-5 mt-2 space-y-1 text-[#76746d] text-[12.5px] leading-relaxed">
                       {String(sec.text || "")
                         .split("\n")
                         .filter((x) => x.trim())
-                        .map((line, lIdx) => (
-                          <li key={lIdx}>{line}</li>
+                        .map((line, liIdx) => (
+                          <li key={liIdx}>{line}</li>
                         ))}
                     </ol>
                   </details>
                 ))}
 
                 {order.extraTerms && (
-                  <details className="tn" open>
-                    <summary>Order-specific terms</summary>
-                    <ol>
-                      {String(order.extraTerms)
+                  <details open className="border-t border-[#eae8e0] pt-2 text-[13px] group">
+                    <summary className="font-bold text-[#151515] cursor-pointer hover:text-black list-none flex items-center justify-between">
+                      <span>▶ Project-specific terms</span>
+                    </summary>
+                    <ol className="list-decimal pl-5 mt-2 space-y-1 text-[#76746d] text-[12.5px] leading-relaxed">
+                      {String(order.extraTerms || "")
                         .split("\n")
                         .filter((x) => x.trim())
-                        .map((line, lIdx) => (
-                          <li key={lIdx}>{line}</li>
+                        .map((line, liIdx) => (
+                          <li key={liIdx}>{line}</li>
                         ))}
                     </ol>
                   </details>
                 )}
-              </>
+              </div>
             )}
           </div>
 
-          {/* Danger Zone */}
-          <div className="card">
-            <h4>Danger zone</h4>
-            <button className="btn danger sm w-full" onClick={onDeleteOrder}>
-              Delete this order file
+          {/* 6. MAIN ADMIN DANGER ZONE */}
+          <div className="bg-white rounded-[20px] p-5 shadow-xs border border-[#eae8e0]/60 space-y-3">
+            <h4 className="text-[15px] font-bold text-[#151515]">Main admin</h4>
+            <button
+              type="button"
+              onClick={onDeleteOrder}
+              className="px-4 py-2 rounded-lg bg-[#dc3c3d] text-white hover:bg-red-700 font-semibold text-[13px] transition shadow-xs"
+            >
+              Delete this project
             </button>
+            <p className="text-[12px] text-[#76746d] leading-relaxed">
+              Only the main admin can delete a project.
+            </p>
           </div>
         </aside>
       </div>
-    </main>
+    </div>
   );
 }

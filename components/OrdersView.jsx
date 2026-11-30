@@ -1,25 +1,38 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import Icon from "./Icon";
-import { STAGES, PL, PCOLOR } from "@/lib/constants";
+import {
+  STAGES,
+  N,
+  PL,
+  PCOLOR,
+  TEAM_COLOR,
+  DEFAULT_PLAN,
+} from "@/lib/constants";
 import {
   cur,
   stateOf,
   timeline,
   perfOf,
+  progOf,
+  rate,
   fd,
+  fds,
   dayz,
-  isDone,
-  nm,
-  hue,
+  pad,
   initials,
+  hue,
 } from "@/lib/helpers";
+import "@/styles/projects.css";
 
 export default function OrdersView({
   orders = [],
-  config,
+  tasks = [],
+  members = {},
   searchQuery = "",
+  setSearchQuery,
   stageFilter = -1,
   setStageFilter,
   activeTab: propActiveTab,
@@ -27,12 +40,12 @@ export default function OrdersView({
   onSelectOrder,
   onNewOrder,
 }) {
-  const [localActiveTab, setLocalActiveTab] = useState("open"); // open | od | hold | fin | can | all
+  const [localActiveTab, setLocalActiveTab] = useState("open");
   const activeTab = propActiveTab !== undefined ? propActiveTab : localActiveTab;
   const setActiveTab = propSetActiveTab !== undefined ? propSetActiveTab : setLocalActiveTab;
-  const [vmode, setVmode] = useState("grid"); // grid | list
+  const [vmode, setVmode] = useState("board"); // "board" or "list"
 
-  // Map orders with computed state
+  // Process rows
   const all = orders.map((o) => ({
     id: o.id || o.orderId,
     o,
@@ -40,7 +53,6 @@ export default function OrdersView({
     st: stateOf(o),
   }));
 
-  // Define tab list exactly matching original HTML
   const tabs = [
     ["open", "Open"],
     ["od", "Delayed"],
@@ -58,372 +70,583 @@ export default function OrdersView({
     return x.st === k;
   };
 
-  // Filter orders matching tab, stage, and search query
-  const filtered = all.filter((x) => {
+  const q = (searchQuery || "").trim().toLowerCase();
+  const rows = all.filter((x) => {
     if (!inTab(x, activeTab)) return false;
-    if (stageFilter >= 0 && x.ci !== stageFilter) return false;
-
-    if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase();
-      const o = x.o;
-      const c = o.client || {};
-      const s = o.site || {};
-      const hay = [
-        o.orderNo,
-        c.name,
-        c.contact,
-        c.phone,
-        s.project,
-        s.city,
-        s.state,
-        o.salesPerson,
-        (o.products || []).map((p) => PL[p]).join(" "),
-      ]
-        .filter(Boolean)
-        .join(" ")
-        .toLowerCase();
-      if (!hay.includes(q)) return false;
-    }
-    return true;
+    if (vmode === "list" && stageFilter >= 0 && x.ci !== stageFilter) return false;
+    if (!q) return true;
+    const c = x.o.client || {};
+    const s = x.o.site || {};
+    const hay = [
+      x.o.orderNo,
+      c.name,
+      c.contact,
+      c.phone,
+      s.project,
+      s.city,
+      s.state,
+      x.o.salesPerson,
+    ]
+      .filter(Boolean)
+      .join(" ")
+      .toLowerCase();
+    return hay.includes(q);
   });
 
-  // Sorting
-  if (activeTab === "fin" || activeTab === "can") {
-    filtered.sort((a, b) =>
-      String(b.o.updatedAt || "").localeCompare(String(a.o.updatedAt || ""))
-    );
-  } else {
-    filtered.sort(
-      (a, b) =>
-        (a.st === "od" ? 0 : 1) - (b.st === "od" ? 0 : 1) ||
-        String(a.o.handoverBy || "9999").localeCompare(String(b.o.handoverBy || "9999"))
-    );
+  rows.sort((a, b) => {
+    const aOd = a.st === "od" ? 0 : 1;
+    const bOd = b.st === "od" ? 0 : 1;
+    if (aOd !== bOd) return aOd - bOd;
+    const aDue = (curStep(a.o) || {}).due || "9";
+    const bDue = (curStep(b.o) || {}).due || "9";
+    return String(aDue).localeCompare(String(bDue));
+  });
+
+  function curStep(o) {
+    const tl = timeline(o);
+    const ci = cur(o);
+    return ci < N ? tl.steps[ci] : null;
   }
 
   const openCount = all.filter((x) => inTab(x, "open")).length;
+  const nOd = all.filter((x) => x.st === "od").length;
+
+  const todayStr = new Date().toISOString().slice(0, 10);
+  const tToday = tasks.filter((t) => t.date === todayStr && !t.done).length;
+
+  let okCount = 0;
+  let evCount = 0;
+  all.forEach((x) => {
+    if (x.st === "can") return;
+    const p = perfOf(timeline(x.o));
+    okCount += p.ok;
+    evCount += p.ev;
+  });
+  const pct = evCount ? Math.round((okCount / evCount) * 100) : null;
+  const rt = rate(pct);
+
+  const getMemberName = (mid) => {
+    if (members[mid]) return members[mid].name;
+    return mid || "Team member";
+  };
+
+  // 10 columns for Kanban
+  const colIndices =
+    activeTab === "fin"
+      ? [N]
+      : activeTab === "all"
+      ? [...Array(N).keys(), N]
+      : [...Array(N).keys()];
 
   return (
-    <main className="wrap">
+    <div>
       {/* Page Header */}
       <div className="phead">
-        <div>
-          <h1>Orders</h1>
-          <p>
-            {all.length
-              ? `${openCount} open of ${all.length} order files`
-              : "Every order file in one place"}
-          </p>
-        </div>
+        <div className="ph-l">
+          <span className="eyebrow">Order tracking</span>
+          <h1>Project Pipeline</h1>
+          <div className="frow">
+            {tabs.map(([k, label]) => {
+              const count = all.filter((x) => inTab(x, k)).length;
+              const isAlert = k === "od" && count > 0 && activeTab !== k;
+              return (
+                <button
+                  key={k}
+                  type="button"
+                  className={`pill ${activeTab === k ? "on" : ""} ${
+                    isAlert ? "alert" : ""
+                  }`}
+                  onClick={() => setActiveTab(k)}
+                >
+                  {label}
+                  <span className="cnt">{count}</span>
+                </button>
+              );
+            })}
 
-        <button
-          className="fab"
-          onClick={onNewOrder}
-          aria-label="New order file"
-          title="New order file"
-        >
-          <Icon name="plus" size={22} />
-        </button>
-      </div>
+            <span className="vr" />
 
-      {/* Tabs and Controls Bar */}
-      <div className="ptabs" role="toolbar" aria-label="Filter orders">
-        {tabs.map(([k, l]) => {
-          const n = all.filter((x) => inTab(x, k)).length;
-          const isActive = activeTab === k;
-          const isAlert = k === "od" && n > 0;
-          return (
+            {/* View Mode Toggle */}
             <button
-              key={k}
-              className={`tabb ${isActive ? "on" : ""} ${isAlert ? "alert" : ""}`}
-              onClick={() => {
-                setActiveTab(k);
-                setStageFilter && setStageFilter(-1);
+              type="button"
+              className="circ"
+              aria-pressed={vmode === "board"}
+              title="Board view"
+              onClick={() => setVmode("board")}
+              style={{
+                background: vmode === "board" ? "var(--ink)" : undefined,
+                color: vmode === "board" ? "#fff" : undefined,
               }}
-              aria-pressed={isActive}
             >
-              <span>{l}</span>
-              <span className="cnt">{n}</span>
+              <Icon name="board" size={17} />
             </button>
-          );
-        })}
+            <button
+              type="button"
+              className="circ"
+              aria-pressed={vmode === "list"}
+              title="List view"
+              onClick={() => setVmode("list")}
+              style={{
+                background: vmode === "list" ? "var(--ink)" : undefined,
+                color: vmode === "list" ? "#fff" : undefined,
+              }}
+            >
+              <Icon name="list" size={17} />
+            </button>
 
-        <span className="sp"></span>
+            {/* Search Input */}
+            <label className="searchp">
+              <Icon name="search" size={16} />
+              <input
+                id="q"
+                type="search"
+                placeholder="Search projects"
+                value={searchQuery}
+                onChange={(e) =>
+                  setSearchQuery ? setSearchQuery(e.target.value) : null
+                }
+                aria-label="Search projects"
+              />
+            </label>
 
-        {/* Filter by Step Dropdown */}
-        <label className="morebtn">
-          <Icon name="sliders" size={16} />
-          <select
-            id="fstep"
-            value={stageFilter}
-            onChange={(e) => setStageFilter && setStageFilter(Number(e.target.value))}
-            aria-label="Filter by step"
-          >
-            <option value="-1">Any step</option>
-            {STAGES.map((g, i) => (
-              <option key={g.k} value={i}>
-                At step {i + 1}: {g.s}
-              </option>
-            ))}
-          </select>
-        </label>
+            {/* Step Filter (in list view) */}
+            {vmode === "list" && (
+              <select
+                id="fstep"
+                className="selp"
+                value={stageFilter}
+                onChange={(e) =>
+                  setStageFilter ? setStageFilter(Number(e.target.value)) : null
+                }
+                aria-label="Filter by step"
+              >
+                <option value="-1">Any step</option>
+                {STAGES.map((g, i) => (
+                  <option key={g.k} value={i}>
+                    Step {i + 1}: {g.s}
+                  </option>
+                ))}
+              </select>
+            )}
 
-        {/* View toggle (Grid / List) */}
-        <div className="vt">
-          <button
-            type="button"
-            aria-pressed={vmode === "grid"}
-            onClick={() => setVmode("grid")}
-            title="Card view"
-          >
-            <Icon name="grid" size={17} />
-          </button>
-          <button
-            type="button"
-            aria-pressed={vmode === "list"}
-            onClick={() => setVmode("list")}
-            title="List view"
-          >
-            <Icon name="list" size={17} />
-          </button>
+            {/* New Project Button */}
+            <button
+              type="button"
+              className="btn dark"
+              onClick={onNewOrder}
+            >
+              <Icon name="plus" size={16} />
+              New project
+            </button>
+          </div>
+        </div>
+
+        {/* Header Stats */}
+        <div className="stats">
+          <div className="stat">
+            <span>Open projects</span>
+            <b>{openCount}</b>
+          </div>
+          <div className={`stat ${nOd ? "bad" : ""}`}>
+            <span>Delayed</span>
+            <b>{nOd}</b>
+          </div>
+          <div className="stat">
+            <span>Tasks today</span>
+            <b>{tToday}</b>
+          </div>
+          <div className={`stat ${rt.c}`}>
+            <span>Steps on time</span>
+            <b>{pct == null ? "—" : `${pct}%`}</b>
+          </div>
         </div>
       </div>
 
-      {/* Empty State */}
-      {filtered.length === 0 ? (
+      {/* Legend */}
+      <div className="legend">
+        <span>
+          <i style={{ background: "#fff" }} />
+          On track
+        </span>
+        <span>
+          <i style={{ background: "var(--yel)" }} />
+          Due within 2 days
+        </span>
+        <span>
+          <i style={{ background: "var(--pink)" }} />
+          Delayed
+        </span>
+        <span>
+          <i style={{ background: "var(--grey)" }} />
+          On hold
+        </span>
+        <span>
+          <i style={{ background: "var(--lav)" }} />
+          Handed over
+        </span>
+        <span>
+          <i
+            style={{
+              background: "var(--red)",
+              borderColor: "var(--red)",
+            }}
+          />
+          Late step on progress bar
+        </span>
+      </div>
+
+      {/* Main View Area */}
+      {all.length === 0 ? (
         <div className="empty">
-          <h3>No matching orders</h3>
-          <p className="muted">Try another tab, step or search.</p>
+          <h3>No projects yet</h3>
+          <p>
+            Create the first project when a deal closes. Every step after that
+            gets signed here.
+          </p>
+          <button type="button" className="btn dark" onClick={onNewOrder}>
+            New project
+          </button>
         </div>
       ) : vmode === "list" ? (
-        /* List View */
-        <div className="list">
-          {filtered.map((x) => {
-            const o = x.o;
-            const c = o.client || {};
-            const s = o.site || {};
-            const st = o.stages || {};
-            const tl = timeline(o, config);
-            const pf = perfOf(tl);
-            const cs = tl.steps[x.ci];
-
-            let nowText;
-            if (x.st === "fin") {
-              nowText = (
-                <>
-                  Handed over on <b>{fd(st.handover && st.handover.date)}</b>
-                </>
-              );
-            } else if (x.st === "can") {
-              nowText = "Cancelled";
-            } else {
-              nowText = (
-                <>
-                  Next: <b>{STAGES[x.ci]?.todo}</b>{" "}
-                  <span className="muted">· {STAGES[x.ci]?.team}</span> ·{" "}
-                  {cs?.status === "overdue" ? (
-                    <span className="due bad">Overdue by {dayz(cs.late)}</span>
-                  ) : cs?.status === "today" ? (
-                    <span className="due warn">Due today</span>
-                  ) : (
-                    <span className="due">Due {fd(cs?.due)}</span>
-                  )}
-                  {x.st === "hold" && <span className="pill hold ml-1.5">On hold</span>}
-                </>
-              );
-            }
-
-            return (
-              <div
-                key={x.id}
-                className={`row ${x.st} cursor-pointer`}
-                onClick={() => onSelectOrder(x.id)}
-              >
-                <div className="r-id">
-                  <span className="ono">{o.orderNo}</span>
-                  <b>{c.name || "Unnamed client"}</b>
-                  <small>{[s.project, s.city].filter(Boolean).join(" · ") || "—"}</small>
-                  <div className="pchips">
-                    {(o.products || []).map((p) => (
-                      <span key={p} className="pc">
-                        {PL[p] || p}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="r-prog">
-                  <div className="mini">
-                    {STAGES.map((g, i) => {
-                      const d = st[g.k];
-                      const cls =
-                        d && d.st === "done"
-                          ? "d"
-                          : d && d.st === "na"
-                          ? "na"
-                          : i === x.ci
-                          ? "c"
-                          : "";
-                      return <i key={g.k} className={cls} title={g.t} />;
-                    })}
-                  </div>
-                  <div className="now">{nowText}</div>
-                </div>
-
-                <div className="r-meta">
-                  <div className="tgt">
-                    {o.handoverBy ? `Target ${fd(o.handoverBy)}` : "No target date"}
-                  </div>
-                  <small>{o.salesPerson || "—"}</small>
-                  {pf.score != null && (
-                    <small className={`${pf.rating.c}-t`}>
-                      Performance {pf.score}% · {pf.rating.l}
-                    </small>
-                  )}
-                </div>
-              </div>
-            );
-          })}
-        </div>
+        rows.length ? (
+          <div className="ltable">
+            <div className="lrow lh">
+              <span>Project</span>
+              <span>Current step</span>
+              <span>Progress</span>
+              <span>Team</span>
+              <span>Target</span>
+            </div>
+            {rows.map((x) => renderRow(x))}
+          </div>
+        ) : (
+          <div className="empty">
+            <h3>No matching projects</h3>
+            <p>Try another tab, step or search.</p>
+          </div>
+        )
       ) : (
-        /* Original HTML 1:1 Floating Circle Cards View */
-        <div className="cards">
-          {filtered.map((x) => {
-            const o = x.o;
-            const c = o.client || {};
-            const s = o.site || {};
-            const st = o.stages || {};
-            const pk = (o.products || [])[0] || "other";
-            const col = PCOLOR[pk] || PCOLOR.other;
-            const tl = timeline(o, config);
-            const pf = perfOf(tl);
-            const doneN = STAGES.filter((g) => isDone(st[g.k])).length;
-            const prog = Math.round((doneN / STAGES.length) * 100);
+        /* Kanban Board View */
+        <div className="boardwrap">
+          <div className="board" style={{ "--cols": colIndices.length }}>
+            {colIndices.map((ci) => {
+              const isHandoverCol = ci === N;
+              const g = isHandoverCol ? null : STAGES[ci];
+              const items = rows.filter((x) => Math.min(x.ci, N) === ci);
+              const color = isHandoverCol ? "var(--lav2)" : TEAM_COLOR[g.team];
+              const headTitle = isHandoverCol ? "Handed over" : g.s;
+              const headSub = isHandoverCol
+                ? "Completed projects"
+                : `${g.team} · ${dayz(DEFAULT_PLAN[ci])}`;
 
-            let line2;
-            if (x.st === "fin") {
-              line2 = (
-                <span className="ok-t">
-                  Handed over {fd(st.handover && st.handover.date)}
-                </span>
-              );
-            } else if (x.st === "can") {
-              line2 = "Cancelled";
-            } else {
-              const r = tl.steps[x.ci];
-              const sn = STAGES[x.ci]?.s || "";
-              if (r.status === "overdue") {
-                line2 = (
-                  <span className="bad-t">
-                    {sn} · overdue by {dayz(r.late)}
-                  </span>
-                );
-              } else if (r.status === "today") {
-                line2 = (
-                  <span className="warn-t">{sn} · due today</span>
-                );
-              } else {
-                line2 = `${sn} · ${dayz(-r.late)} left`;
-              }
-              if (x.st === "hold") {
-                line2 = (
-                  <>
-                    {line2} · <span className="warn-t">on hold</span>
-                  </>
-                );
-              }
-            }
-
-            const signers = [
-              ...new Set(STAGES.map((g) => st[g.k] && st[g.k].by).filter(Boolean)),
-            ];
-
-            const flag =
-              x.st === "od" ? (
-                <span className="flag">Delayed</span>
-              ) : x.st === "hold" ? (
-                <span className="flag hold">On hold</span>
-              ) : x.st === "fin" ? (
-                <span className="flag fin">Done</span>
-              ) : null;
-
-            return (
-              <div
-                key={x.id}
-                className={`ocard ${x.st} cursor-pointer`}
-                onClick={() => onSelectOrder(x.id)}
-              >
-                {/* Floating Round Product Icon Badge */}
-                <span
-                  className="oicon"
-                  style={{ "--c": col, background: col }}
-                  title={PL[pk] || "Other"}
-                >
-                  <Icon name={pk} size={24} />
-                </span>
-
-                {/* Delayed / Hold / Done Flag */}
-                {flag}
-
-                {/* Order Number & Client Name */}
-                <span className="ono">{o.orderNo}</span>
-                <h3>{c.name || "Unnamed client"}</h3>
-
-                {/* Location & Status lines with Target & Clock icons */}
-                <div className="olines">
-                  <div className="ol">
-                    <Icon name="target" size={15} />
-                    <span>{[s.project, s.city].filter(Boolean).join(" · ") || "—"}</span>
-                  </div>
-                  <div className="ol">
-                    <Icon name="clock" size={15} />
-                    <span>{line2}</span>
-                  </div>
-                </div>
-
-                {/* Footer: Signed by, Progress %, On time % */}
-                <div className="ofoot">
-                  <div>
-                    <span>Signed by</span>
-                    <div className="avs">
-                      {signers.length ? (
-                        <>
-                          {signers.slice(0, 3).map((uid) => (
-                            <span
-                              key={uid}
-                              className="av"
-                              style={{ background: hue(uid) }}
-                              title={nm(uid)}
-                            >
-                              {initials(nm(uid))}
-                            </span>
-                          ))}
-                          {signers.length > 3 && (
-                            <span className="av more">+{signers.length - 3}</span>
-                          )}
-                        </>
+              return (
+                <section key={ci} className="col" aria-label={headTitle}>
+                  <div className="cbar" style={{ background: color }} />
+                  <header className="ch">
+                    <div>
+                      {isHandoverCol ? (
+                        <span className="cn">✓</span>
                       ) : (
-                        <span className="muted">—</span>
+                        <span className="cn">{pad(ci + 1)}</span>
                       )}
+                      <b>{headTitle}</b>
+                      <small>{headSub}</small>
                     </div>
-                  </div>
+                    <span className="cnt">{items.length}</span>
+                  </header>
 
-                  <div>
-                    <span>Progress</span>
-                    <b>{prog}%</b>
+                  <div className="cl">
+                    {items.length ? (
+                      items.map((x) => renderCard(x))
+                    ) : (
+                      <div className="hatch">
+                        {ci === 0 && activeTab === "open" ? (
+                          <button
+                            type="button"
+                            className="circ"
+                            onClick={onNewOrder}
+                            title="New project"
+                            aria-label="New project"
+                          >
+                            <Icon name="plus" size={17} />
+                          </button>
+                        ) : (
+                          <span>No projects</span>
+                        )}
+                      </div>
+                    )}
                   </div>
-
-                  <div>
-                    <span>On time</span>
-                    <b className={pf.rating.c ? `${pf.rating.c}-t` : ""}>
-                      {pf.score == null ? "—" : `${pf.score}%`}
-                    </b>
-                  </div>
-                </div>
-              </div>
-            );
-          })}
+                </section>
+              );
+            })}
+          </div>
         </div>
       )}
-    </main>
+    </div>
   );
+
+  // Render Kanban Card
+  function renderCard(x) {
+    const o = x.o;
+    const c = o.client || {};
+    const s = o.site || {};
+    const st = o.stages || {};
+    const tl = timeline(o);
+    const r = x.ci < N ? tl.steps[x.ci] : null;
+    const pg = progOf(o);
+
+    let tone = "white";
+    let chip = null;
+    if (x.st === "can") {
+      tone = "grey";
+      chip = <span className="chip">Cancelled</span>;
+    } else if (x.st === "fin") {
+      tone = "lav";
+      chip = (
+        <span className="chip ok">
+          Done {fds(st.handover && st.handover.date)}
+        </span>
+      );
+    } else if (x.st === "hold") {
+      tone = "grey";
+      chip = <span className="chip">On hold</span>;
+    } else if (x.st === "od") {
+      tone = "pink";
+      chip =
+        r && r.status === "overdue" ? (
+          <span className="chip bad">Overdue {dayz(r.late)}</span>
+        ) : (
+          <span className="chip bad">Past target</span>
+        );
+    } else if (
+      r &&
+      (r.status === "today" || (r.status === "due" && -r.late <= 2))
+    ) {
+      tone = "yel";
+      chip = (
+        <span className="chip">
+          {r.status === "today" ? "Due today" : `${dayz(-r.late)} left`}
+        </span>
+      );
+    } else if (r && r.status === "due") {
+      chip = <span className="chip">{dayz(-r.late)} left</span>;
+    }
+
+    const stIds =
+      x.ci < N
+        ? ((o.stepTeam || {})[STAGES[x.ci].k] || []).filter(
+            (id) => members[id]
+          )
+        : [];
+    const team = stIds.length
+      ? stIds
+      : (o.team || []).filter((id) => members[id]);
+    const pk = (o.products || [])[0] || "other";
+    const dueStr =
+      x.st === "fin"
+        ? `Handed over ${fds(st.handover && st.handover.date)}`
+        : r && r.due
+        ? `Due ${fds(r.due)}`
+        : "";
+
+    const where = [s.project, s.city].filter(Boolean).join(" · ");
+    const leadMid = team.length ? team[0] : null;
+    const leadName = leadMid ? getMemberName(leadMid) : o.salesPerson || "No team yet";
+
+    return (
+      <Link
+        key={x.id}
+        className={`pcard t-${tone}`}
+        href={`/projects/${x.id}`}
+        onClick={(e) => {
+          if (onSelectOrder) {
+            e.preventDefault();
+            onSelectOrder(x.id);
+          }
+        }}
+      >
+        <div className="pc-top">
+          <span className="pc-no">{o.orderNo}</span>
+          <span
+            className="pc-ic"
+            style={{ color: PCOLOR[pk] || PCOLOR.other }}
+            title={PL[pk] || "Other"}
+          >
+            <Icon name={pk} size={16} />
+          </span>
+        </div>
+
+        <h3>{c.name || "Unnamed client"}</h3>
+        {where && <p className="pc-sub">{where}</p>}
+
+        {/* 10-step Segments Bar */}
+        <div className="seg" aria-hidden="true">
+          {tl.steps.map((stObj, idx) => {
+            const isDoneStep = stObj.status === "done";
+            const isLate =
+              stObj.status === "overdue" ||
+              (isDoneStep && stObj.late > 0);
+            const isNext = idx === x.ci;
+            const cls = isLate ? "l" : isDoneStep ? "f" : isNext ? "n" : "";
+            return <i key={idx} className={cls} />;
+          })}
+        </div>
+
+        <div className="pc-mid">
+          <span className="pc-pct">{pg.pct}%</span>
+          {chip}
+        </div>
+
+        <div className="pc-foot">
+          {leadMid ? (
+            <span
+              className="av"
+              style={{
+                background: `hsl(${hue(leadMid)}, 65%, 45%)`,
+                color: "#fff",
+              }}
+            >
+              {initials(leadName)}
+            </span>
+          ) : (
+            <span className="av ghost">
+              <Icon name="user" size={14} />
+            </span>
+          )}
+          <div>
+            <b>{leadName}</b>
+            <small>
+              {team.length > 1 ? `+${team.length - 1} more · ` : ""}
+              {dueStr}
+            </small>
+          </div>
+        </div>
+      </Link>
+    );
+  }
+
+  // Render Table Row
+  function renderRow(x) {
+    const o = x.o;
+    const c = o.client || {};
+    const s = o.site || {};
+    const st = o.stages || {};
+    const tl = timeline(o);
+    const r = x.ci < N ? tl.steps[x.ci] : null;
+    const pg = progOf(o);
+
+    let chip = null;
+    if (x.st === "can") chip = <span className="chip">Cancelled</span>;
+    else if (x.st === "fin")
+      chip = (
+        <span className="chip ok">
+          Done {fds(st.handover && st.handover.date)}
+        </span>
+      );
+    else if (x.st === "hold") chip = <span className="chip">On hold</span>;
+    else if (x.st === "od")
+      chip = (
+        <span className="chip bad">
+          {r && r.status === "overdue"
+            ? `Overdue ${dayz(r.late)}`
+            : "Past target"}
+        </span>
+      );
+    else if (
+      r &&
+      (r.status === "today" || (r.status === "due" && -r.late <= 2))
+    )
+      chip = (
+        <span className="chip warn">
+          {r.status === "today" ? "Due today" : `${dayz(-r.late)} left`}
+        </span>
+      );
+
+    const team = (o.team || []).filter((id) => members[id]);
+    const where = [s.project, s.city].filter(Boolean).join(" · ");
+    const stepLabel =
+      x.ci >= N
+        ? "Handed over"
+        : `Step ${x.ci + 1}: ${STAGES[x.ci].s}`;
+    const targetStr =
+      x.st === "fin"
+        ? fds(st.handover && st.handover.date)
+        : o.handoverBy
+        ? fds(o.handoverBy)
+        : "—";
+
+    return (
+      <Link
+        key={x.id}
+        className={`lrow ${x.st === "od" ? "od" : ""}`}
+        href={`/projects/${x.id}`}
+        onClick={(e) => {
+          if (onSelectOrder) {
+            e.preventDefault();
+            onSelectOrder(x.id);
+          }
+        }}
+      >
+        <div>
+          <b>
+            <span className="mono" style={{ marginRight: 6 }}>
+              {o.orderNo}
+            </span>{" "}
+            {c.name || "Unnamed"}
+          </b>
+          <small>{where || "—"}</small>
+        </div>
+
+        <div>
+          <b>{stepLabel}</b>
+          <small>{chip || (r && r.due ? `Due ${fds(r.due)}` : "—")}</small>
+        </div>
+
+        <div className="lprog">
+          <div className="pbar">
+            <div
+              className="pfill"
+              style={{
+                width: `${pg.pct}%`,
+                background: x.st === "od" ? "var(--red)" : "var(--ink)",
+              }}
+            />
+          </div>
+          <span className="mono" style={{ fontSize: 12, fontWeight: 700 }}>
+            {pg.pct}%
+          </span>
+        </div>
+
+        <div>
+          {team.length > 0 ? (
+            <div style={{ display: "flex", gap: -4 }}>
+              {team.slice(0, 3).map((mid) => (
+                <span
+                  key={mid}
+                  className="av"
+                  title={getMemberName(mid)}
+                  style={{
+                    background: `hsl(${hue(mid)}, 65%, 45%)`,
+                    color: "#fff",
+                    width: 24,
+                    height: 24,
+                    fontSize: 10,
+                  }}
+                >
+                  {initials(getMemberName(mid))}
+                </span>
+              ))}
+            </div>
+          ) : (
+            <small>{o.salesPerson || "—"}</small>
+          )}
+        </div>
+
+        <div>
+          <b>{targetStr}</b>
+          <small>{x.st === "fin" ? "Completed" : "Target"}</small>
+        </div>
+      </Link>
+    );
+  }
 }

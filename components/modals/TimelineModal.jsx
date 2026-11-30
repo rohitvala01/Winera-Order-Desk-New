@@ -34,7 +34,7 @@ export default function TimelineModal({ order, config, onSave, onClose }) {
             <span className="mnum">TIMELINE</span>
             <h2>Edit order timeline</h2>
             <p>
-              Allowed days for each step of order {order.orderNo}. Changing this updates due dates
+              Allowed days for each step of order {order?.orderNo || ""}. Changing this updates due dates
               for pending steps.
             </p>
           </div>

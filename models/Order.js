@@ -79,8 +79,28 @@ const OrderSchema = new mongoose.Schema(
     ],
     plan: {
       type: [Number],
-      default: [2, 2, 3, 30, 30, 2, 2, 25, 5],
+      default: [2, 2, 3, 30, 30, 5, 2, 2, 25, 5],
     },
+    team: {
+      type: [String],
+      default: [],
+    },
+    stepTeam: {
+      type: mongoose.Schema.Types.Mixed,
+      default: {},
+    },
+    files: [
+      {
+        fileId: { type: String, required: true },
+        stepKey: { type: String, required: true },
+        name: { type: String, required: true },
+        size: { type: Number, default: 0 },
+        fileType: { type: String, default: "" },
+        data: { type: String, default: "" },
+        at: { type: String, default: "" },
+        by: { type: String, default: "" },
+      },
+    ],
     stages: {
       type: mongoose.Schema.Types.Mixed,
       default: {},

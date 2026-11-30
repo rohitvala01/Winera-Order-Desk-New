@@ -1,0 +1,175 @@
+/* --- Modern Performance Analytics Styling --- */
+
+.pipe {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(100px, 1fr));
+  gap: 10px;
+  overflow-x: auto;
+  padding-bottom: 6px;
+}
+
+.pipe button {
+  border: 1px solid var(--line);
+  background: #f8fafc;
+  border-radius: 14px;
+  padding: 14px 12px;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  transition: all 0.15s ease;
+}
+
+.pipe button:hover {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+  transform: translateY(-1px);
+}
+
+.pipe .n {
+  font: 700 11px/1 var(--mono);
+  color: var(--muted);
+}
+
+.pipe .l {
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--ink);
+}
+
+.pipe .c {
+  font-size: 26px;
+  font-weight: 800;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  margin-top: 4px;
+}
+
+.pipe button.zero .c {
+  color: #94a3b8;
+  opacity: 0.6;
+}
+
+/* Performance Table */
+.ptable {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 13.5px;
+}
+
+.ptable th {
+  text-align: left;
+  font-weight: 700;
+  color: var(--muted);
+  font-size: 11.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+
+.ptable td {
+  padding: 14px 12px;
+  border-bottom: 1px solid var(--line2);
+  vertical-align: middle;
+}
+
+.ptable tr:last-child td {
+  border-bottom: none;
+}
+
+.ptable .n {
+  font-family: var(--mono);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.ptable td.zero {
+  color: #94a3b8;
+  opacity: 0.6;
+}
+
+.sc {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 160px;
+}
+
+.bar {
+  flex: 1;
+  height: 8px;
+  border-radius: 999px;
+  background: #f1f5f9;
+  overflow: hidden;
+  min-width: 60px;
+}
+
+.bar i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.3s ease;
+}
+
+.bar i.ok { background: var(--green); }
+.bar i.warn { background: var(--amber); }
+.bar i.bad { background: var(--red); }
+
+/* Rules Section */
+.rules {
+  margin-top: 24px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+
+@media (max-width: 1024px) {
+  .rules {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .rules {
+    grid-template-columns: 1fr;
+  }
+}
+
+.rule {
+  background: #ffffff;
+  border-radius: var(--r);
+  border: 1px solid var(--line);
+  padding: 20px;
+  font-size: 13px;
+  color: var(--ink2);
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+}
+
+.rule b {
+  display: block;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink);
+  margin: 12px 0 6px;
+}
+
+.rule .n {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: var(--ink);
+  color: #ffffff;
+  font-weight: 800;
+  font-size: 13px;
+}

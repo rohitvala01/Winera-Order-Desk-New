@@ -8,10 +8,12 @@ import OrderModal from "@/components/modals/OrderModal";
 import StageModal from "@/components/modals/StageModal";
 import { NaModal, ReopenModal } from "@/components/modals/NaModal";
 import TimelineModal from "@/components/modals/TimelineModal";
-import { PaymentModal, NoteModal } from "@/components/modals/PaymentModal";
+import { NoteModal } from "@/components/modals/PaymentModal";
+import TaskModal from "@/components/modals/TaskModal";
+import ConfirmModal from "@/components/modals/ConfirmModal";
 import { ClientUpdateModal } from "@/components/modals/ClientUpdateModal";
 import { OrderFileModal } from "@/components/modals/OrderFileModal";
-import ConfirmModal from "@/components/modals/ConfirmModal";
+import ProjectTeamModal from "@/components/modals/ProjectTeamModal";
 import Toast from "@/components/Toast";
 import { STAGES } from "@/lib/constants";
 
@@ -23,6 +25,8 @@ export default function OrderDetailPage() {
   const [loading, setLoading] = useState(true);
   const [order, setOrder] = useState(null);
   const [logs, setLogs] = useState([]);
+  const [tasks, setTasks] = useState([]);
+  const [members, setMembers] = useState({});
   const [config, setConfig] = useState(null);
 
   // Modals
@@ -31,10 +35,12 @@ export default function OrderDetailPage() {
   const [naModal, setNaModal] = useState(null); // { stageKey }
   const [reopenModal, setReopenModal] = useState(null); // { stageKey }
   const [timelineModal, setTimelineModal] = useState(false);
-  const [paymentModal, setPaymentModal] = useState(false);
   const [noteModal, setNoteModal] = useState(false);
+  const [taskModal, setTaskModal] = useState(false);
   const [clientUpdateModal, setClientUpdateModal] = useState(false);
   const [orderFileModal, setOrderFileModal] = useState(false);
+  const [teamModal, setTeamModal] = useState(false);
+  const [stepTeamModal, setStepTeamModal] = useState(null); // { stageKey }
   const [confirmModal, setConfirmModal] = useState(null);
 
   const [toast, setToast] = useState({ message: "", visible: false });
@@ -44,251 +50,203 @@ export default function OrderDetailPage() {
     setTimeout(() => setToast({ message: "", visible: false }), 4000);
   };
 
-  const currentUser = { id: "demo-me", name: "You (preview)", role: "Preview mode" };
+  const currentUser = { id: "m0", name: "You (Main admin)", role: "Main admin" };
 
-  const loadOrderAndLogs = useCallback(async () => {
+  const loadData = useCallback(async () => {
     if (!id) return;
     try {
-      const [orderRes, configRes] = await Promise.all([
-        fetch(`/api/orders/${id}`),
-        fetch("/api/config"),
+      const [orderRes, configRes, tasksRes, membersRes] = await Promise.all([
+        fetch(`/api/orders/${id}`).then((r) => r.json()),
+        fetch("/api/config").then((r) => r.json()),
+        fetch("/api/tasks").then((r) => r.json()).catch(() => ({})),
+        fetch("/api/members").then((r) => r.json()).catch(() => ({})),
       ]);
-      const orderData = await orderRes.json();
-      const configData = await configRes.json();
 
-      if (orderData.error) {
-        showToast("Order not found.");
+      if (orderRes.error) {
+        showToast("Project not found.");
+        setOrder(null);
       } else {
-        setOrder(orderData.order);
-        setLogs(orderData.logs || []);
+        setOrder(orderRes.order);
+        setLogs(orderRes.logs || []);
+        setConfig(configRes);
+        setTasks(Object.values(tasksRes || {}));
+        setMembers(membersRes || {});
       }
-      setConfig(configData.config || {});
     } catch {
-      showToast("Error loading order.");
+      showToast("Error loading project details.");
     } finally {
       setLoading(false);
     }
   }, [id]);
 
   useEffect(() => {
-    loadOrderAndLogs();
-  }, [loadOrderAndLogs]);
+    loadData();
+  }, [loadData]);
 
-  const handleUpdateOrder = async (patchData) => {
-    try {
-      const res = await fetch(`/api/orders/${id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(patchData),
-      });
-      const result = await res.json();
-      if (result.success) {
-        setOrder(result.order);
-        setEditOrderModal(false);
-        showToast("Order details updated.");
-      }
-    } catch {
-      showToast("Failed to update order.");
-    }
-  };
-
+  // Handle stage signing & editing
   const handleSaveStage = async (stageData) => {
-    if (!stageModal) return;
+    if (!stageModal || !order) return;
     const { stageKey, mode } = stageModal;
     const isEdit = mode === "edit";
-    const stageIdx = STAGES.findIndex((x) => x.k === stageKey);
-    const g = STAGES[stageIdx];
-
-    const patchPayload = {
-      stages: {
-        [stageKey]: {
-          st: "done",
-          date: stageData.date,
-          f: stageData.f,
-          note: stageData.note,
-          ...(isEdit
-            ? { eb: currentUser.id, ea: new Date().toISOString() }
-            : { by: currentUser.id, at: new Date().toISOString() }),
-        },
-      },
-    };
 
     try {
+      const existing = (order.stages || {})[stageKey] || {};
+      const newStage = {
+        st: "done",
+        date: stageData.date,
+        f: stageData.f,
+        note: stageData.note,
+        by: isEdit ? existing.by : currentUser.name,
+        at: isEdit ? existing.at : new Date().toISOString(),
+        ...(isEdit
+          ? { eb: currentUser.name, ea: new Date().toISOString() }
+          : {}),
+      };
+
+      const updatedStages = { ...(order.stages || {}), [stageKey]: newStage };
       const res = await fetch(`/api/orders/${id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(patchPayload),
+        body: JSON.stringify({ stages: updatedStages }),
       });
-      const result = await res.json();
+      const data = await res.json();
+      if (data.success) {
+        setOrder(data.order);
+        setStageModal(null);
 
-      if (result.success) {
-        await fetch(`/api/orders/${id}/logs`, {
+        // Add log
+        const stageIdx = STAGES.findIndex((x) => x.k === stageKey);
+        const stageName = STAGES[stageIdx]?.t || stageKey;
+        const logText = isEdit
+          ? `Edited details for step ${stageIdx + 1}: ${stageName}`
+          : `Signed step ${stageIdx + 1}: ${stageName}`;
+
+        const logRes = await fetch(`/api/orders/${id}/logs`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             type: "stage",
-            stage: stageKey,
-            text:
-              (isEdit ? "Edited details of step " : "Signed step ") +
-              (stageIdx + 1) +
-              ": " +
-              g.t +
-              (stageData.note && !isEdit ? "\n" + stageData.note : ""),
-            by: currentUser.id,
+            text: logText,
+            by: currentUser.name,
           }),
         });
+        const logData = await logRes.json();
+        if (logData.success) {
+          setLogs((prev) => [logData.log, ...prev]);
+        }
 
-        setOrder(result.order);
-        loadOrderAndLogs();
-        setStageModal(null);
-        showToast(isEdit ? "Step details updated." : `Step ${stageIdx + 1} signed.`);
+        showToast(isEdit ? "Step details updated." : "Step marked as done.");
       }
     } catch {
-      showToast("Failed to update step.");
+      showToast("Failed to save step.");
     }
   };
 
-  const handleSaveNa = async (why) => {
-    if (!naModal) return;
+  // Handle Mark N/A
+  const handleMarkNa = async (naData) => {
+    if (!naModal || !order) return;
     const { stageKey } = naModal;
-    const stageIdx = STAGES.findIndex((x) => x.k === stageKey);
-    const g = STAGES[stageIdx];
-
-    const patchPayload = {
-      stages: {
-        [stageKey]: {
-          st: "na",
-          date: new Date().toISOString().slice(0, 10),
-          note: why,
-          f: {},
-          by: currentUser.id,
-          at: new Date().toISOString(),
-        },
-      },
-    };
-
     try {
+      const newStage = {
+        st: "na",
+        date: naData.date,
+        f: {},
+        note: naData.note,
+        by: currentUser.name,
+        at: new Date().toISOString(),
+      };
+      const updatedStages = { ...(order.stages || {}), [stageKey]: newStage };
       const res = await fetch(`/api/orders/${id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(patchPayload),
+        body: JSON.stringify({ stages: updatedStages }),
       });
-      const result = await res.json();
+      const data = await res.json();
+      if (data.success) {
+        setOrder(data.order);
+        setNaModal(null);
 
-      if (result.success) {
-        await fetch(`/api/orders/${id}/logs`, {
+        // Add log
+        const stageIdx = STAGES.findIndex((x) => x.k === stageKey);
+        const stageName = STAGES[stageIdx]?.t || stageKey;
+        const logRes = await fetch(`/api/orders/${id}/logs`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             type: "na",
-            stage: stageKey,
-            text: `Step ${stageIdx + 1} marked not applicable: ${g.t}\n${why}`,
-            by: currentUser.id,
+            text: `Step ${stageIdx + 1} marked not applicable: ${stageName}\n${naData.note || ""}`,
+            by: currentUser.name,
           }),
         });
+        const logData = await logRes.json();
+        if (logData.success) {
+          setLogs((prev) => [logData.log, ...prev]);
+        }
 
-        setOrder(result.order);
-        loadOrderAndLogs();
-        setNaModal(null);
-        showToast(`Step ${stageIdx + 1} marked N/A.`);
+        showToast("Step marked as N/A.");
       }
     } catch {
       showToast("Failed to mark step N/A.");
     }
   };
 
-  const handleSaveReopen = async (why) => {
-    if (!reopenModal) return;
+  // Handle Reopen Step
+  const handleReopen = async (reopenData) => {
+    if (!reopenModal || !order) return;
     const { stageKey } = reopenModal;
-    const stageIdx = STAGES.findIndex((x) => x.k === stageKey);
-    const g = STAGES[stageIdx];
-
-    const patchPayload = {
-      stages: {
-        [stageKey]: {
-          st: "open",
-          ro: currentUser.id,
-          ra: new Date().toISOString(),
-        },
-      },
-    };
-
     try {
+      const updatedStages = { ...(order.stages || {}) };
+      delete updatedStages[stageKey];
+
       const res = await fetch(`/api/orders/${id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(patchPayload),
+        body: JSON.stringify({ stages: updatedStages }),
       });
-      const result = await res.json();
+      const data = await res.json();
+      if (data.success) {
+        setOrder(data.order);
+        setReopenModal(null);
 
-      if (result.success) {
-        await fetch(`/api/orders/${id}/logs`, {
+        // Add log
+        const stageIdx = STAGES.findIndex((x) => x.k === stageKey);
+        const stageName = STAGES[stageIdx]?.t || stageKey;
+        const logRes = await fetch(`/api/orders/${id}/logs`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             type: "reopen",
-            stage: stageKey,
-            text: `Reopened step ${stageIdx + 1}: ${g.t}\n${why}`,
-            by: currentUser.id,
+            text: `Reopened step ${stageIdx + 1}: ${stageName}\n${reopenData.reason || "Reopened"}`,
+            by: currentUser.name,
           }),
         });
-
-        setOrder(result.order);
-        loadOrderAndLogs();
-        setReopenModal(null);
-        showToast(`Step ${stageIdx + 1} reopened.`);
+        const logData = await logRes.json();
+        if (logData.success) {
+          setLogs((prev) => [logData.log, ...prev]);
+        }
+        showToast("Step reopened.");
       }
     } catch {
       showToast("Failed to reopen step.");
     }
   };
 
-  const handleSaveTimeline = async (newPlan) => {
-    try {
-      const res = await fetch(`/api/orders/${id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ plan: newPlan }),
-      });
-      const result = await res.json();
-      if (result.success) {
-        setOrder(result.order);
-        setTimelineModal(false);
-        showToast("Timeline updated.");
-      }
-    } catch {
-      showToast("Failed to update timeline.");
-    }
-  };
-
-  const handleAddPayment = async (paymentData) => {
+  // Handle Note
+  const handleSaveNote = async (noteData) => {
     try {
       const res = await fetch(`/api/orders/${id}/logs`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...paymentData, by: currentUser.id }),
+        body: JSON.stringify({
+          type: "note",
+          kind: noteData.kind || "general",
+          text: noteData.text,
+          by: currentUser.name,
+        }),
       });
-      const result = await res.json();
-      if (result.success) {
-        loadOrderAndLogs();
-        setPaymentModal(false);
-        showToast("Payment recorded.");
-      }
-    } catch {
-      showToast("Failed to add payment.");
-    }
-  };
-
-  const handleAddNote = async (noteData) => {
-    try {
-      const res = await fetch(`/api/orders/${id}/logs`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...noteData, by: currentUser.id }),
-      });
-      const result = await res.json();
-      if (result.success) {
-        loadOrderAndLogs();
+      const data = await res.json();
+      if (data.success) {
+        setLogs((prev) => [data.log, ...prev]);
         setNoteModal(false);
         showToast("Note added.");
       }
@@ -297,65 +255,215 @@ export default function OrderDetailPage() {
     }
   };
 
-  const handleDeleteLog = (logId) => {
-    setConfirmModal({
-      title: "Delete entry",
-      message: "Are you sure you want to delete this log entry? This cannot be undone.",
-      onConfirm: async () => {
-        try {
-          const res = await fetch(`/api/orders/${id}/logs/${logId}`, {
-            method: "DELETE",
-          });
-          const result = await res.json();
-          if (result.success) {
-            setLogs((prev) => prev.filter((l) => l.id !== logId));
-            setConfirmModal(null);
-            showToast("Entry removed.");
-          }
-        } catch {
-          showToast("Failed to delete entry.");
-        }
-      },
-    });
+  // Handle Client Update Log
+  const handleClientUpdateLog = async (text) => {
+    try {
+      const res = await fetch(`/api/orders/${id}/logs`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          type: "note",
+          kind: "client",
+          text,
+          by: currentUser.name,
+        }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        setLogs((prev) => [data.log, ...prev]);
+        showToast("Status update logged.");
+      }
+    } catch {
+      showToast("Failed to log status update.");
+    }
   };
 
-  const handleDeleteOrder = () => {
-    setConfirmModal({
-      title: "Delete order file",
-      message: `Delete order ${order.orderNo}? This permanently removes the file.`,
-      onConfirm: async () => {
-        try {
-          const res = await fetch(`/api/orders/${id}`, {
-            method: "DELETE",
-          });
-          const result = await res.json();
-          if (result.success) {
-            setConfirmModal(null);
-            router.push("/orders");
-          }
-        } catch {
-          showToast("Failed to delete order.");
-        }
-      },
-    });
+  // Handle Project Team Save
+  const handleSaveTeam = async (teamIds) => {
+    try {
+      const res = await fetch(`/api/orders/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ team: teamIds }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        setOrder(data.order);
+        setTeamModal(false);
+        showToast("Project team updated.");
+      }
+    } catch {
+      showToast("Failed to update project team.");
+    }
+  };
+
+  // Handle Step Team Save
+  const handleSaveStepTeam = async (memberIds) => {
+    if (!stepTeamModal?.stageKey) return;
+    const stageKey = stepTeamModal.stageKey;
+    try {
+      const updatedStepTeam = {
+        ...(order.stepTeam || {}),
+        [stageKey]: memberIds,
+      };
+      const mergedTeam = [...new Set([...(order.team || []), ...memberIds])];
+      const res = await fetch(`/api/orders/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ stepTeam: updatedStepTeam, team: mergedTeam }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        setOrder(data.order);
+        setStepTeamModal(null);
+        showToast("Step team saved.");
+      }
+    } catch {
+      showToast("Failed to save step team.");
+    }
+  };
+
+  // Handle File Uploads
+  const handleUploadFiles = async (stageKey, files) => {
+    try {
+      const newFiles = [...(order.files || [])];
+      for (let i = 0; i < files.length; i++) {
+        const file = files[i];
+        newFiles.push({
+          id: "f" + Math.random().toString(36).slice(2),
+          step: stageKey,
+          name: file.name,
+          size: file.size,
+          type: file.type,
+          at: new Date().toISOString(),
+          by: currentUser.name,
+        });
+      }
+
+      const res = await fetch(`/api/orders/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ files: newFiles }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        setOrder(data.order);
+        // Add log
+        const stageIdx = STAGES.findIndex((x) => x.k === stageKey);
+        const stageName = STAGES[stageIdx]?.s || stageKey;
+        await fetch(`/api/orders/${id}/logs`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            type: "stage",
+            text: `Uploaded ${files.length} file${files.length === 1 ? "" : "s"} to step ${stageIdx + 1}: ${stageName}`,
+            by: currentUser.name,
+          }),
+        });
+        showToast(`${files.length} file${files.length === 1 ? "" : "s"} uploaded.`);
+      }
+    } catch {
+      showToast("Failed to upload files.");
+    }
+  };
+
+  // Handle Task Create
+  const handleSaveTask = async (taskData) => {
+    try {
+      const res = await fetch("/api/tasks", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...taskData, projectId: id }),
+      });
+      const data = await res.json();
+      setTasks((prev) => [data, ...prev]);
+      setTaskModal(false);
+      showToast("Task created.");
+    } catch {
+      showToast("Failed to create task.");
+    }
+  };
+
+  // Handle Task Toggle
+  const handleToggleTask = async (taskId, done) => {
+    try {
+      const res = await fetch(`/api/tasks/${taskId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          done,
+          doneBy: done ? currentUser.name : null,
+          doneAt: done ? new Date().toISOString() : null,
+        }),
+      });
+      const data = await res.json();
+      setTasks((prev) =>
+        prev.map((t) => (t.taskId === taskId || t.id === taskId ? data : t))
+      );
+    } catch {
+      showToast("Failed to update task.");
+    }
+  };
+
+  // Handle Timeline Plan update
+  const handleSavePlan = async (planDays) => {
+    try {
+      const res = await fetch(`/api/orders/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ plan: planDays }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        setOrder(data.order);
+        setTimelineModal(false);
+        showToast("Timeline plan updated.");
+      }
+    } catch {
+      showToast("Failed to update timeline.");
+    }
+  };
+
+  // Handle Order File Edit
+  const handleSaveOrderEdit = async (orderData) => {
+    try {
+      const res = await fetch(`/api/orders/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(orderData),
+      });
+      const data = await res.json();
+      if (data.success) {
+        setOrder(data.order);
+        setEditOrderModal(false);
+        showToast("Project details saved.");
+      }
+    } catch {
+      showToast("Failed to save changes.");
+    }
+  };
+
+  // Handle Delete Order
+  const handleDeleteOrder = async () => {
+    try {
+      const res = await fetch(`/api/orders/${id}`, { method: "DELETE" });
+      const data = await res.json();
+      if (data.success) {
+        router.push("/projects");
+      } else {
+        showToast("Failed to delete project.");
+      }
+    } catch {
+      showToast("Failed to delete project.");
+    }
   };
 
   if (loading) {
     return (
-      <div className="layout">
-        <aside className="side">
-          <div className="logo">
-            <span className="mark">W</span>
-            <span>Winera<small>Order Desk</small></span>
-          </div>
-        </aside>
-        <div className="mainc">
-          <header className="topbar"></header>
-          <div className="work">
-            <main className="wrap">
-              <div className="skel" style={{ height: "160px", marginTop: "24px" }} />
-            </main>
-          </div>
+      <div className="min-h-screen bg-[#f4f3ef] flex items-center justify-center p-6">
+        <div className="text-center space-y-2">
+          <h1 className="text-2xl font-bold text-[#151515]">Loading project…</h1>
+          <p className="text-sm text-[#76746d]">Connecting to database.</p>
         </div>
       </div>
     );
@@ -364,15 +472,19 @@ export default function OrderDetailPage() {
   if (!order) {
     return (
       <Shell currentUser={currentUser}>
-        <main className="wrap">
-          <div className="crumb">
-            <button onClick={() => router.push("/orders")}>← All orders</button>
-          </div>
-          <div className="empty" style={{ marginTop: "16px" }}>
-            <h3>Order not found</h3>
-            <p className="muted">It may have been deleted, or the link is invalid.</p>
-          </div>
-        </main>
+        <div className="bg-white rounded-[20px] p-12 text-center max-w-md mx-auto my-12 border border-[#eae8e0]">
+          <h3 className="text-xl font-bold text-[#151515] mb-2">Project not found</h3>
+          <p className="text-sm text-[#76746d] mb-6">
+            It may have been deleted, or the link is wrong.
+          </p>
+          <button
+            type="button"
+            className="px-5 py-2.5 rounded-full bg-[#151515] text-white font-semibold text-sm hover:bg-black transition shadow-sm"
+            onClick={() => router.push("/projects")}
+          >
+            All projects
+          </button>
+        </div>
       </Shell>
     );
   }
@@ -383,32 +495,81 @@ export default function OrderDetailPage() {
         <OrderDetailView
           order={order}
           logs={logs}
+          tasks={tasks}
+          members={members}
           config={config}
-          onBack={() => router.push("/orders")}
+          onBack={() => router.push("/projects")}
           onEditOrder={() => setEditOrderModal(true)}
-          onOpenClientUpdate={() => setClientUpdateModal(true)}
-          onOpenOrderFile={() => setOrderFileModal(true)}
-          onOpenTimelineModal={() => setTimelineModal(true)}
-          onOpenStageModal={(stageKey, mode) => setStageModal({ stageKey, mode })}
+          onOpenStageModal={(stageKey, mode) =>
+            setStageModal({ stageKey, mode })
+          }
           onOpenNaModal={(stageKey) => setNaModal({ stageKey })}
           onOpenReopenModal={(stageKey) => setReopenModal({ stageKey })}
-          onOpenPaymentModal={() => setPaymentModal(true)}
+          onOpenTimelineModal={() => setTimelineModal(true)}
           onOpenNoteModal={() => setNoteModal(true)}
-          onDeletePayment={handleDeleteLog}
-          onDeleteLog={handleDeleteLog}
-          onDeleteOrder={handleDeleteOrder}
+          onOpenTaskModal={() => setTaskModal(true)}
+          onOpenClientUpdate={() => setClientUpdateModal(true)}
+          onOpenOrderFile={() => setOrderFileModal(true)}
+          onOpenTeamModal={() => setTeamModal(true)}
+          onOpenStepTeamModal={(stageKey) => setStepTeamModal({ stageKey })}
+          onUploadFiles={handleUploadFiles}
+          onToggleTask={handleToggleTask}
+          onDeleteOrder={() => setConfirmModal("delete-order")}
         />
       </Shell>
 
+      {/* Client Update Modal */}
+      {clientUpdateModal && (
+        <ClientUpdateModal
+          order={order}
+          onLogSent={handleClientUpdateLog}
+          onClose={() => setClientUpdateModal(false)}
+        />
+      )}
+
+      {/* Order File Modal */}
+      {orderFileModal && (
+        <OrderFileModal
+          order={order}
+          logs={logs}
+          config={config}
+          onClose={() => setOrderFileModal(false)}
+        />
+      )}
+
+      {/* Project Team Modal */}
+      {teamModal && (
+        <ProjectTeamModal
+          order={order}
+          members={members}
+          onSave={handleSaveTeam}
+          onClose={() => setTeamModal(false)}
+        />
+      )}
+
+      {/* Step Team Modal */}
+      {stepTeamModal && (
+        <ProjectTeamModal
+          order={order}
+          stageKey={stepTeamModal.stageKey}
+          members={members}
+          onSave={handleSaveStepTeam}
+          onClose={() => setStepTeamModal(null)}
+        />
+      )}
+
+      {/* Edit Order Modal */}
       {editOrderModal && (
         <OrderModal
           order={order}
+          members={members}
           config={config}
-          onSave={handleUpdateOrder}
+          onSave={handleSaveOrderEdit}
           onClose={() => setEditOrderModal(false)}
         />
       )}
 
+      {/* Sign / Edit Stage Modal */}
       {stageModal && (
         <StageModal
           order={order}
@@ -420,73 +581,65 @@ export default function OrderDetailPage() {
         />
       )}
 
+      {/* Na Modal */}
       {naModal && (
         <NaModal
           order={order}
           stageKey={naModal.stageKey}
-          onSave={handleSaveNa}
+          onSave={handleMarkNa}
+          onConfirm={handleMarkNa}
           onClose={() => setNaModal(null)}
         />
       )}
 
+      {/* Reopen Modal */}
       {reopenModal && (
         <ReopenModal
           order={order}
           stageKey={reopenModal.stageKey}
-          onSave={handleSaveReopen}
+          onSave={handleReopen}
+          onConfirm={handleReopen}
           onClose={() => setReopenModal(null)}
         />
       )}
 
+      {/* Timeline Modal */}
       {timelineModal && (
         <TimelineModal
           order={order}
           config={config}
-          onSave={handleSaveTimeline}
+          onSave={handleSavePlan}
           onClose={() => setTimelineModal(false)}
         />
       )}
 
-      {paymentModal && (
-        <PaymentModal
-          order={order}
-          onSave={handleAddPayment}
-          onClose={() => setPaymentModal(false)}
-        />
-      )}
-
+      {/* Note Modal */}
       {noteModal && (
         <NoteModal
           order={order}
-          onSave={handleAddNote}
+          onSave={handleSaveNote}
           onClose={() => setNoteModal(false)}
         />
       )}
 
-      {clientUpdateModal && (
-        <ClientUpdateModal
-          order={order}
-          onLogSent={async (txt) => {
-            await handleAddNote({ type: "note", kind: "client", text: txt });
-          }}
-          onClose={() => setClientUpdateModal(false)}
+      {/* Task Modal */}
+      {taskModal && (
+        <TaskModal
+          projects={[order]}
+          members={members}
+          defaultProjectId={order.id || order.orderId}
+          onSave={handleSaveTask}
+          onClose={() => setTaskModal(false)}
         />
       )}
 
-      {orderFileModal && (
-        <OrderFileModal
-          order={order}
-          logs={logs}
-          config={config}
-          onClose={() => setOrderFileModal(false)}
-        />
-      )}
-
-      {confirmModal && (
+      {/* Confirm Delete Order Modal */}
+      {confirmModal === "delete-order" && (
         <ConfirmModal
-          title={confirmModal.title}
-          message={confirmModal.message}
-          onConfirm={confirmModal.onConfirm}
+          title="Delete this project?"
+          message={`Are you sure you want to delete ${order.orderNo} (${order.client?.name || "this project"})? This will permanently delete the project, its timeline, tasks, and activity logs. This cannot be undone.`}
+          okLabel="Delete project"
+          onConfirm={handleDeleteOrder}
           onCancel={() => setConfirmModal(null)}
         />
       )}

@@ -64,11 +64,11 @@ export default function StageModal({
         <form onSubmit={handleSubmit}>
           <div className="mh">
             <span className="mnum">
-              STEP {stageIdx + 1} OF 9 · {g.team.toUpperCase()}
+              STEP {stageIdx + 1} OF {STAGES.length} · {g.team.toUpperCase()}
             </span>
             <h2>{g.t}</h2>
             <p>
-              {order.orderNo} · {order.client?.name || ""}
+              {order?.orderNo || ""} · {order?.client?.name || ""}
             </p>
           </div>
 

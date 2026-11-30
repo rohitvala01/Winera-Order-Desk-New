@@ -1,11 +1,12 @@
 {
   "config": {
+    "key": "global_settings",
     "company": {
       "name": "Winera International Pvt. Ltd.",
       "address": "Surat, Gujarat",
-      "phone": "",
+      "phone": "+91 98765 43210",
       "web": "winera.in",
-      "signatory": ""
+      "signatory": "Authorized Signatory"
     },
     "planDays": [
       2,
@@ -13,6 +14,7 @@
       3,
       30,
       30,
+      5,
       2,
       2,
       25,
@@ -21,11 +23,11 @@
     "tnc": [
       {
         "key": "general",
-        "title": "General terms (all orders)",
+        "title": "General terms (all projects)",
         "products": [
           "*"
         ],
-        "text": "Prices as per the approved quotation / PI. GST extra as applicable.\nPayment as per PI. Material is dispatched only after full payment.\nChinese New Year factory holiday is not counted in the delivery timeline.\nWarranty 12 months from handover against manufacturing defects."
+        "text": "Prices as per the approved quotation / PI. GST extra as applicable.\nChinese New Year factory holiday is not counted in the delivery timeline.\nWarranty 12 months from handover against manufacturing defects."
       },
       {
         "key": "softplay",
@@ -47,11 +49,11 @@
   },
   "orders": {
     "oDemoA": {
-      "id": "oDemoA",
+      "orderId": "oDemoA",
       "orderNo": "WIN-2026-014",
       "status": "active",
       "dealDate": "2026-11-06",
-      "handoverBy": "2027-02-08",
+      "handoverBy": "2027-02-13",
       "salesPerson": "A. Shah",
       "client": {
         "name": "Sample: Funtown Kids Pvt. Ltd.",
@@ -86,17 +88,13 @@
           "note": "As per model list"
         }
       ],
-      "value": {
-        "amount": 4200000,
-        "gst": 18
-      },
       "promises": "2 extra air hockey pucks free. Staff training for 2 days.",
       "extraTerms": "",
       "tnc": [
         {
           "key": "general",
-          "title": "General terms (all orders)",
-          "text": "Prices as per the approved quotation / PI. GST extra as applicable.\nPayment as per PI. Material is dispatched only after full payment.\nChinese New Year factory holiday is not counted in the delivery timeline.\nWarranty 12 months from handover against manufacturing defects."
+          "title": "General terms (all projects)",
+          "text": "Prices as per the approved quotation / PI. GST extra as applicable.\nChinese New Year factory holiday is not counted in the delivery timeline.\nWarranty 12 months from handover against manufacturing defects."
         },
         {
           "key": "softplay",
@@ -115,56 +113,98 @@
         3,
         30,
         30,
+        5,
         2,
         2,
         25,
         5
       ],
+      "team": [
+        "m1",
+        "m3",
+        "m2"
+      ],
+      "stepTeam": {
+        "deal": [
+          "m1"
+        ],
+        "pi": [
+          "m2"
+        ],
+        "vendor": [
+          "m3"
+        ],
+        "mfg": [
+          "m3"
+        ],
+        "shipped": [
+          "m4"
+        ]
+      },
       "stages": {
         "deal": {
           "st": "done",
-          "date": "2026-11-06",
+          "date": "2026-11-07",
           "f": {
             "poRef": "PO-FT-118",
             "layout": "Yes",
             "submittedTo": "P. Mehta"
           },
           "note": "",
-          "by": "u1",
-          "at": "2026-11-06T09:50:00.000Z"
+          "by": "m1",
+          "at": "2026-11-07T05:50:00.000Z",
+          "eb": null,
+          "ea": null
         },
         "pi": {
           "st": "done",
-          "date": "2026-11-08",
+          "date": "2026-11-09",
           "f": {
             "piNo": "PI/26-27/0142",
-            "piAmount": 4956000,
             "sentVia": "Email"
           },
           "note": "",
-          "by": "u2",
-          "at": "2026-11-08T09:50:00.000Z"
+          "by": "m2",
+          "at": "2026-11-09T05:50:00.000Z",
+          "eb": null,
+          "ea": null
         },
         "vendor": {
           "st": "done",
-          "date": "2026-11-10",
+          "date": "2026-11-11",
           "f": {
             "vendor": "Factory A + Factory B",
             "vendorInv": "FA-8812 / FB-2291",
-            "readyBy": "2026-12-15"
+            "readyBy": "2026-12-10"
           },
-          "note": "Factory confirmed 35-day production.",
-          "by": "u3",
-          "at": "2026-11-10T09:50:00.000Z"
+          "note": "Factory confirmed 30-day production.",
+          "by": "m3",
+          "at": "2026-11-11T05:50:00.000Z",
+          "eb": null,
+          "ea": null
         }
       },
-      "createdAt": "2026-11-06T09:50:00.000Z",
-      "createdBy": "u1",
-      "updatedAt": "2026-11-10T09:50:00.000Z",
-      "updatedBy": "u3"
+      "createdAt": "2026-11-06T05:50:00.000Z",
+      "createdBy": "m1",
+      "updatedAt": "2026-11-07T05:50:00.000Z",
+      "updatedBy": "m1",
+      "files": [
+        {
+          "fileId": "f5",
+          "id": "f5",
+          "orderId": "oDemoA",
+          "step": "vendor",
+          "name": "Vendor PI.jpg",
+          "type": "image/svg+xml",
+          "size": 182000,
+          "at": "2026-11-11T05:50:00.000Z",
+          "by": "m3",
+          "url": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22640%22%20height%3D%22420%22%20viewBox%3D%220%200%20640%20420%22%3E%3Crect%20width%3D%22640%22%20height%3D%22420%22%20fill%3D%22%23f3c7ee%22%2F%3E%3Crect%20x%3D%2260%22%20y%3D%22250%22%20width%3D%22520%22%20height%3D%22110%22%20rx%3D%2214%22%20fill%3D%22%23151515%22%20opacity%3D%22.12%22%2F%3E%3Ccircle%20cx%3D%22500%22%20cy%3D%22120%22%20r%3D%2250%22%20fill%3D%22%23fff%22%20opacity%3D%22.6%22%2F%3E%3Ctext%20x%3D%2260%22%20y%3D%2290%22%20font-family%3D%22Arial%22%20font-size%3D%2234%22%20font-weight%3D%22700%22%20fill%3D%22%23151515%22%3EVendor%20PI%3C%2Ftext%3E%3Ctext%20x%3D%2260%22%20y%3D%22130%22%20font-family%3D%22Arial%22%20font-size%3D%2220%22%20fill%3D%22%23151515%22%20opacity%3D%22.6%22%3ESample%20photo%3C%2Ftext%3E%3C%2Fsvg%3E"
+        }
+      ]
     },
     "oDemoB": {
-      "id": "oDemoB",
+      "orderId": "oDemoB",
       "orderNo": "WIN-2026-009",
       "status": "active",
       "dealDate": "2026-09-11",
@@ -194,20 +234,16 @@
           "name": "Trampoline park structure",
           "qty": 1,
           "vendor": "Factory C",
-          "note": ""
+          "note": "Commercial grade"
         }
       ],
-      "value": {
-        "amount": 6500000,
-        "gst": 18
-      },
       "promises": "",
       "extraTerms": "",
       "tnc": [
         {
           "key": "general",
-          "title": "General terms (all orders)",
-          "text": "Prices as per the approved quotation / PI. GST extra as applicable.\nPayment as per PI. Material is dispatched only after full payment.\nChinese New Year factory holiday is not counted in the delivery timeline.\nWarranty 12 months from handover against manufacturing defects."
+          "title": "General terms (all projects)",
+          "text": "Prices as per the approved quotation / PI. GST extra as applicable.\nChinese New Year factory holiday is not counted in the delivery timeline.\nWarranty 12 months from handover against manufacturing defects."
         }
       ],
       "plan": [
@@ -216,39 +252,60 @@
         3,
         30,
         30,
+        5,
         2,
         2,
         25,
         5
       ],
+      "team": [
+        "m4",
+        "m5",
+        "m1"
+      ],
+      "stepTeam": {
+        "install": [
+          "m5"
+        ],
+        "handover": [
+          "m5",
+          "m1"
+        ]
+      },
       "stages": {
         "deal": {
           "st": "done",
-          "date": "2026-09-11",
+          "date": "2026-09-12",
           "f": {},
           "note": "",
-          "by": "u4",
-          "at": "2026-09-11T09:50:00.000Z"
+          "by": "m1",
+          "at": "2026-09-12T05:50:00.000Z",
+          "eb": null,
+          "ea": null
         },
         "pi": {
           "st": "done",
-          "date": "2026-09-12",
+          "date": "2026-09-13",
           "f": {
             "piNo": "PI/26-27/0101"
           },
           "note": "",
-          "by": "u2",
-          "at": "2026-09-12T09:50:00.000Z"
+          "by": "m2",
+          "at": "2026-09-13T05:50:00.000Z",
+          "eb": null,
+          "ea": null
         },
         "vendor": {
           "st": "done",
-          "date": "2026-09-14",
+          "date": "2026-09-15",
           "f": {
             "vendor": "Factory C"
           },
           "note": "",
-          "by": "u3",
-          "at": "2026-09-14T09:50:00.000Z"
+          "by": "m3",
+          "at": "2026-09-15T05:50:00.000Z",
+          "eb": null,
+          "ea": null
         },
         "mfg": {
           "st": "done",
@@ -257,8 +314,10 @@
             "photos": "Yes"
           },
           "note": "",
-          "by": "u3",
-          "at": "2026-10-21T09:50:00.000Z"
+          "by": "m3",
+          "at": "2026-10-21T05:50:00.000Z",
+          "eb": null,
+          "ea": null
         },
         "shipped": {
           "st": "done",
@@ -269,19 +328,37 @@
             "eta": "2026-11-18"
           },
           "note": "",
-          "by": "u4",
-          "at": "2026-10-23T09:50:00.000Z"
+          "by": "m4",
+          "at": "2026-10-23T05:50:00.000Z",
+          "eb": null,
+          "ea": null
+        },
+        "customs": {
+          "st": "done",
+          "date": "2026-11-16",
+          "f": {
+            "cha": "Shree Logistics",
+            "boe": "BE 4471902",
+            "port": "Nhava Sheva",
+            "exam": "Done"
+          },
+          "note": "",
+          "by": "m4",
+          "at": "2026-11-16T05:50:00.000Z",
+          "eb": null,
+          "ea": null
         },
         "warehouse": {
           "st": "done",
           "date": "2026-11-19",
           "f": {
-            "customs": "Yes",
             "condition": "All OK"
           },
           "note": "",
-          "by": "u4",
-          "at": "2026-11-19T09:50:00.000Z"
+          "by": "m4",
+          "at": "2026-11-19T05:50:00.000Z",
+          "eb": null,
+          "ea": null
         },
         "dispatch": {
           "st": "done",
@@ -292,81 +369,1005 @@
             "deliveryBy": "2026-11-24"
           },
           "note": "",
-          "by": "u4",
-          "at": "2026-11-21T09:50:00.000Z"
+          "by": "m4",
+          "at": "2026-11-21T05:50:00.000Z",
+          "eb": null,
+          "ea": null
         },
         "install": {
           "st": "done",
           "date": "2026-11-25",
           "f": {
-            "lead": "Team lead: S. Khan",
+            "lead": "S. Khan",
             "siteReady": "No",
-            "doneBy": "2026-12-04"
+            "doneBy": "2026-11-30"
           },
           "note": "Flooring not finished at site; team started on available area.",
-          "by": "u4",
-          "at": "2026-11-25T09:50:00.000Z"
+          "by": "m4",
+          "at": "2026-11-25T05:50:00.000Z",
+          "eb": null,
+          "ea": null
         }
       },
-      "createdAt": "2026-09-11T09:50:00.000Z",
-      "createdBy": "u4",
-      "updatedAt": "2026-11-25T09:50:00.000Z",
-      "updatedBy": "u4"
+      "createdAt": "2026-09-11T05:50:00.000Z",
+      "createdBy": "m4",
+      "updatedAt": "2026-11-25T05:50:00.000Z",
+      "updatedBy": "m4",
+      "files": [
+        {
+          "fileId": "f1",
+          "id": "f1",
+          "orderId": "oDemoB",
+          "step": "mfg",
+          "name": "Factory QC photo.jpg",
+          "type": "image/svg+xml",
+          "size": 182000,
+          "at": "2026-10-21T05:50:00.000Z",
+          "by": "m3",
+          "url": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22640%22%20height%3D%22420%22%20viewBox%3D%220%200%20640%20420%22%3E%3Crect%20width%3D%22640%22%20height%3D%22420%22%20fill%3D%22%23dcd4f6%22%2F%3E%3Crect%20x%3D%2260%22%20y%3D%22250%22%20width%3D%22520%22%20height%3D%22110%22%20rx%3D%2214%22%20fill%3D%22%23151515%22%20opacity%3D%22.12%22%2F%3E%3Ccircle%20cx%3D%22500%22%20cy%3D%22120%22%20r%3D%2250%22%20fill%3D%22%23fff%22%20opacity%3D%22.6%22%2F%3E%3Ctext%20x%3D%2260%22%20y%3D%2290%22%20font-family%3D%22Arial%22%20font-size%3D%2234%22%20font-weight%3D%22700%22%20fill%3D%22%23151515%22%3EFactory%20QC%20photo%3C%2Ftext%3E%3Ctext%20x%3D%2260%22%20y%3D%22130%22%20font-family%3D%22Arial%22%20font-size%3D%2220%22%20fill%3D%22%23151515%22%20opacity%3D%22.6%22%3ESample%20photo%3C%2Ftext%3E%3C%2Fsvg%3E"
+        },
+        {
+          "fileId": "f2",
+          "id": "f2",
+          "orderId": "oDemoB",
+          "step": "mfg",
+          "name": "Packed structure.jpg",
+          "type": "image/svg+xml",
+          "size": 182000,
+          "at": "2026-10-21T05:50:00.000Z",
+          "by": "m3",
+          "url": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22640%22%20height%3D%22420%22%20viewBox%3D%220%200%20640%20420%22%3E%3Crect%20width%3D%22640%22%20height%3D%22420%22%20fill%3D%22%23cfeedd%22%2F%3E%3Crect%20x%3D%2260%22%20y%3D%22250%22%20width%3D%22520%22%20height%3D%22110%22%20rx%3D%2214%22%20fill%3D%22%23151515%22%20opacity%3D%22.12%22%2F%3E%3Ccircle%20cx%3D%22500%22%20cy%3D%22120%22%20r%3D%2250%22%20fill%3D%22%23fff%22%20opacity%3D%22.6%22%2F%3E%3Ctext%20x%3D%2260%22%20y%3D%2290%22%20font-family%3D%22Arial%22%20font-size%3D%2234%22%20font-weight%3D%22700%22%20fill%3D%22%23151515%22%3EPacked%20structure%3C%2Ftext%3E%3Ctext%20x%3D%2260%22%20y%3D%22130%22%20font-family%3D%22Arial%22%20font-size%3D%2220%22%20fill%3D%22%23151515%22%20opacity%3D%22.6%22%3ESample%20photo%3C%2Ftext%3E%3C%2Fsvg%3E"
+        },
+        {
+          "fileId": "f3",
+          "id": "f3",
+          "orderId": "oDemoB",
+          "step": "customs",
+          "name": "Bill of entry.jpg",
+          "type": "image/svg+xml",
+          "size": 182000,
+          "at": "2026-11-16T05:50:00.000Z",
+          "by": "m4",
+          "url": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22640%22%20height%3D%22420%22%20viewBox%3D%220%200%20640%20420%22%3E%3Crect%20width%3D%22640%22%20height%3D%22420%22%20fill%3D%22%23fbd9c4%22%2F%3E%3Crect%20x%3D%2260%22%20y%3D%22250%22%20width%3D%22520%22%20height%3D%22110%22%20rx%3D%2214%22%20fill%3D%22%23151515%22%20opacity%3D%22.12%22%2F%3E%3Ccircle%20cx%3D%22500%22%20cy%3D%22120%22%20r%3D%2250%22%20fill%3D%22%23fff%22%20opacity%3D%22.6%22%2F%3E%3Ctext%20x%3D%2260%22%20y%3D%2290%22%20font-family%3D%22Arial%22%20font-size%3D%2234%22%20font-weight%3D%22700%22%20fill%3D%22%23151515%22%3EBill%20of%20entry%3C%2Ftext%3E%3Ctext%20x%3D%2260%22%20y%3D%22130%22%20font-family%3D%22Arial%22%20font-size%3D%2220%22%20fill%3D%22%23151515%22%20opacity%3D%22.6%22%3ESample%20photo%3C%2Ftext%3E%3C%2Fsvg%3E"
+        },
+        {
+          "fileId": "f4",
+          "id": "f4",
+          "orderId": "oDemoB",
+          "step": "install",
+          "name": "Site progress day 1.jpg",
+          "type": "image/svg+xml",
+          "size": 182000,
+          "at": "2026-11-25T05:50:00.000Z",
+          "by": "m4",
+          "url": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22640%22%20height%3D%22420%22%20viewBox%3D%220%200%20640%20420%22%3E%3Crect%20width%3D%22640%22%20height%3D%22420%22%20fill%3D%22%23d3e7f8%22%2F%3E%3Crect%20x%3D%2260%22%20y%3D%22250%22%20width%3D%22520%22%20height%3D%22110%22%20rx%3D%2214%22%20fill%3D%22%23151515%22%20opacity%3D%22.12%22%2F%3E%3Ccircle%20cx%3D%22500%22%20cy%3D%22120%22%20r%3D%2250%22%20fill%3D%22%23fff%22%20opacity%3D%22.6%22%2F%3E%3Ctext%20x%3D%2260%22%20y%3D%2290%22%20font-family%3D%22Arial%22%20font-size%3D%2234%22%20font-weight%3D%22700%22%20fill%3D%22%23151515%22%3ESite%20progress%20day%201%3C%2Ftext%3E%3Ctext%20x%3D%2260%22%20y%3D%22130%22%20font-family%3D%22Arial%22%20font-size%3D%2220%22%20fill%3D%22%23151515%22%20opacity%3D%22.6%22%3ESample%20photo%3C%2Ftext%3E%3C%2Fsvg%3E"
+        }
+      ]
+    },
+    "oDemoC": {
+      "orderId": "oDemoC",
+      "orderNo": "WIN-2026-016",
+      "status": "active",
+      "dealDate": "2026-11-24",
+      "handoverBy": "2027-03-05",
+      "salesPerson": "A. Shah",
+      "client": {
+        "name": "Sample: Game Planet",
+        "contact": "",
+        "phone": "",
+        "email": "",
+        "gst": "",
+        "billing": ""
+      },
+      "site": {
+        "project": "Game Planet FEC",
+        "area": "",
+        "address": "",
+        "city": "Surat",
+        "state": "Gujarat"
+      },
+      "products": [
+        "arcade",
+        "vr"
+      ],
+      "items": [],
+      "promises": "",
+      "extraTerms": "",
+      "tnc": [
+        {
+          "key": "general",
+          "title": "General terms (all projects)",
+          "text": "Prices as per the approved quotation / PI. GST extra as applicable.\nChinese New Year factory holiday is not counted in the delivery timeline.\nWarranty 12 months from handover against manufacturing defects."
+        }
+      ],
+      "plan": [
+        2,
+        2,
+        3,
+        30,
+        30,
+        5,
+        2,
+        2,
+        25,
+        5
+      ],
+      "team": [
+        "m1",
+        "m2"
+      ],
+      "stages": {
+        "deal": {
+          "st": "done",
+          "date": "2026-11-25",
+          "f": {
+            "layout": "Yes"
+          },
+          "note": "",
+          "by": "m1",
+          "at": "2026-11-25T05:50:00.000Z",
+          "eb": null,
+          "ea": null
+        }
+      },
+      "createdAt": "2026-11-24T05:50:00.000Z",
+      "createdBy": "m1",
+      "updatedAt": "2026-11-25T05:50:00.000Z",
+      "updatedBy": "m1"
+    },
+    "oDemoD": {
+      "orderId": "oDemoD",
+      "orderNo": "WIN-2026-004",
+      "status": "active",
+      "dealDate": "2026-08-02",
+      "handoverBy": "",
+      "salesPerson": "A. Shah",
+      "client": {
+        "name": "Sample: Bowl-O-Rama",
+        "contact": "",
+        "phone": "",
+        "email": "",
+        "gst": "",
+        "billing": ""
+      },
+      "site": {
+        "project": "Bowl-O-Rama",
+        "area": "",
+        "address": "",
+        "city": "Rajkot",
+        "state": "Gujarat"
+      },
+      "products": [
+        "bowling"
+      ],
+      "items": [],
+      "promises": "",
+      "extraTerms": "",
+      "tnc": [
+        {
+          "key": "general",
+          "title": "General terms (all projects)",
+          "text": "Prices as per the approved quotation / PI. GST extra as applicable.\nChinese New Year factory holiday is not counted in the delivery timeline.\nWarranty 12 months from handover against manufacturing defects."
+        }
+      ],
+      "plan": [
+        2,
+        2,
+        3,
+        30,
+        30,
+        5,
+        2,
+        2,
+        25,
+        5
+      ],
+      "team": [
+        "m1",
+        "m4"
+      ],
+      "stages": {
+        "deal": {
+          "st": "done",
+          "date": "2026-08-03",
+          "f": {},
+          "note": "",
+          "by": "m1",
+          "at": "2026-08-03T05:50:00.000Z",
+          "eb": null,
+          "ea": null
+        },
+        "pi": {
+          "st": "done",
+          "date": "2026-08-04",
+          "f": {},
+          "note": "",
+          "by": "m2",
+          "at": "2026-08-04T05:50:00.000Z",
+          "eb": null,
+          "ea": null
+        },
+        "vendor": {
+          "st": "done",
+          "date": "2026-08-06",
+          "f": {},
+          "note": "",
+          "by": "m3",
+          "at": "2026-08-06T05:50:00.000Z",
+          "eb": null,
+          "ea": null
+        },
+        "mfg": {
+          "st": "done",
+          "date": "2026-09-06",
+          "f": {},
+          "note": "",
+          "by": "m3",
+          "at": "2026-09-06T05:50:00.000Z",
+          "eb": null,
+          "ea": null
+        },
+        "shipped": {
+          "st": "done",
+          "date": "2026-10-01",
+          "f": {},
+          "note": "",
+          "by": "m4",
+          "at": "2026-10-01T05:50:00.000Z",
+          "eb": null,
+          "ea": null
+        },
+        "customs": {
+          "st": "done",
+          "date": "2026-10-03",
+          "f": {},
+          "note": "",
+          "by": "m4",
+          "at": "2026-10-03T05:50:00.000Z",
+          "eb": null,
+          "ea": null
+        },
+        "warehouse": {
+          "st": "done",
+          "date": "2026-10-05",
+          "f": {},
+          "note": "",
+          "by": "m4",
+          "at": "2026-10-05T05:50:00.000Z",
+          "eb": null,
+          "ea": null
+        },
+        "dispatch": {
+          "st": "done",
+          "date": "2026-10-06",
+          "f": {},
+          "note": "",
+          "by": "m4",
+          "at": "2026-10-06T05:50:00.000Z",
+          "eb": null,
+          "ea": null
+        },
+        "install": {
+          "st": "done",
+          "date": "2026-10-31",
+          "f": {},
+          "note": "",
+          "by": "m4",
+          "at": "2026-10-31T05:50:00.000Z",
+          "eb": null,
+          "ea": null
+        },
+        "handover": {
+          "st": "done",
+          "date": "2026-11-22",
+          "f": {
+            "clientRep": "Mr. Vora",
+            "cert": "Yes",
+            "training": "Yes",
+            "warranty": "2026-11-22"
+          },
+          "note": "",
+          "by": "m1",
+          "at": "2026-11-22T05:50:00.000Z",
+          "eb": null,
+          "ea": null
+        }
+      },
+      "createdAt": "2026-08-02T05:50:00.000Z",
+      "createdBy": "m1",
+      "updatedAt": "2026-11-22T05:50:00.000Z",
+      "updatedBy": "m1"
+    },
+    "oDemoE": {
+      "orderId": "oDemoE",
+      "orderNo": "WIN-2026-012",
+      "status": "hold",
+      "dealDate": "2026-11-20",
+      "handoverBy": "",
+      "salesPerson": "A. Shah",
+      "client": {
+        "name": "Sample: Little Steps Play School",
+        "contact": "",
+        "phone": "",
+        "email": "",
+        "gst": "",
+        "billing": ""
+      },
+      "site": {
+        "project": "Indoor play room",
+        "area": "",
+        "address": "",
+        "city": "Vadodara",
+        "state": "Gujarat"
+      },
+      "products": [
+        "softplay"
+      ],
+      "items": [],
+      "promises": "",
+      "extraTerms": "",
+      "tnc": [
+        {
+          "key": "general",
+          "title": "General terms (all projects)",
+          "text": "Prices as per the approved quotation / PI. GST extra as applicable.\nChinese New Year factory holiday is not counted in the delivery timeline.\nWarranty 12 months from handover against manufacturing defects."
+        }
+      ],
+      "plan": [
+        2,
+        2,
+        3,
+        30,
+        30,
+        5,
+        2,
+        2,
+        25,
+        5
+      ],
+      "team": [
+        "m1"
+      ],
+      "stages": {
+        "deal": {
+          "st": "done",
+          "date": "2026-11-21",
+          "f": {},
+          "note": "",
+          "by": "m1",
+          "at": "2026-11-21T05:50:00.000Z",
+          "eb": null,
+          "ea": null
+        },
+        "pi": {
+          "st": "done",
+          "date": "2026-11-22",
+          "f": {},
+          "note": "",
+          "by": "m2",
+          "at": "2026-11-22T05:50:00.000Z",
+          "eb": null,
+          "ea": null
+        }
+      },
+      "createdAt": "2026-11-20T05:50:00.000Z",
+      "createdBy": "m1",
+      "updatedAt": "2026-11-22T05:50:00.000Z",
+      "updatedBy": "m1"
+    },
+    "oDemoF": {
+      "orderId": "oDemoF",
+      "orderNo": "WIN-2026-017",
+      "status": "active",
+      "dealDate": "2026-11-29",
+      "handoverBy": "2027-03-20",
+      "salesPerson": "A. Shah",
+      "client": {
+        "name": "Sample: Zone X Arena",
+        "contact": "",
+        "phone": "",
+        "email": "",
+        "gst": "",
+        "billing": ""
+      },
+      "site": {
+        "project": "Zone X",
+        "area": "",
+        "address": "",
+        "city": "Mumbai",
+        "state": "Maharashtra"
+      },
+      "products": [
+        "lasertag",
+        "hypergrid"
+      ],
+      "items": [],
+      "promises": "",
+      "extraTerms": "",
+      "tnc": [
+        {
+          "key": "general",
+          "title": "General terms (all projects)",
+          "text": "Prices as per the approved quotation / PI. GST extra as applicable.\nChinese New Year factory holiday is not counted in the delivery timeline.\nWarranty 12 months from handover against manufacturing defects."
+        }
+      ],
+      "plan": [
+        2,
+        2,
+        3,
+        30,
+        30,
+        5,
+        2,
+        2,
+        25,
+        5
+      ],
+      "team": [
+        "m1"
+      ],
+      "stages": {},
+      "createdAt": "2026-11-29T05:50:00.000Z",
+      "createdBy": "m1",
+      "updatedAt": "2026-11-29T05:50:00.000Z",
+      "updatedBy": "m1"
+    }
+  },
+  "members": {
+    "m0": {
+      "memberId": "m0",
+      "id": "m0",
+      "role": "admin",
+      "team": "Project",
+      "active": true,
+      "phone": "",
+      "email": "",
+      "tabs": {
+        "dashboard": true,
+        "projects": true,
+        "calendar": true,
+        "performance": true,
+        "export": true,
+        "settings": true
+      },
+      "perms": {
+        "allProjects": true,
+        "createProject": true,
+        "editProject": true,
+        "editTimeline": true,
+        "manageTeam": true,
+        "reopen": true,
+        "notes": true,
+        "download": true,
+        "allTasks": true,
+        "addTasks": true,
+        "admin": true
+      },
+      "steps": {
+        "deal": true,
+        "pi": true,
+        "vendor": true,
+        "mfg": true,
+        "shipped": true,
+        "customs": true,
+        "warehouse": true,
+        "dispatch": true,
+        "install": true,
+        "handover": true
+      },
+      "name": "You (Main admin)",
+      "main": true,
+      "login": "admin"
+    },
+    "m1": {
+      "memberId": "m1",
+      "id": "m1",
+      "role": "sales",
+      "team": "Sales",
+      "active": true,
+      "phone": "98xxxxxx01",
+      "email": "",
+      "tabs": {
+        "dashboard": true,
+        "projects": true,
+        "calendar": true,
+        "performance": true,
+        "export": false,
+        "settings": false
+      },
+      "perms": {
+        "allProjects": false,
+        "createProject": true,
+        "editProject": true,
+        "editTimeline": false,
+        "manageTeam": true,
+        "reopen": false,
+        "notes": true,
+        "download": true,
+        "allTasks": false,
+        "addTasks": true,
+        "admin": false
+      },
+      "steps": {
+        "deal": true,
+        "pi": false,
+        "vendor": false,
+        "mfg": false,
+        "shipped": false,
+        "customs": false,
+        "warehouse": false,
+        "dispatch": false,
+        "install": false,
+        "handover": false
+      },
+      "name": "A. Shah",
+      "login": "ashah"
+    },
+    "m2": {
+      "memberId": "m2",
+      "id": "m2",
+      "role": "accounts",
+      "team": "Accounts",
+      "active": true,
+      "phone": "",
+      "email": "",
+      "tabs": {
+        "dashboard": true,
+        "projects": true,
+        "calendar": true,
+        "performance": false,
+        "export": false,
+        "settings": false
+      },
+      "perms": {
+        "allProjects": true,
+        "createProject": false,
+        "editProject": false,
+        "editTimeline": false,
+        "manageTeam": false,
+        "reopen": false,
+        "notes": true,
+        "download": true,
+        "allTasks": false,
+        "addTasks": true,
+        "admin": false
+      },
+      "steps": {
+        "deal": false,
+        "pi": true,
+        "vendor": false,
+        "mfg": false,
+        "shipped": false,
+        "customs": false,
+        "warehouse": false,
+        "dispatch": false,
+        "install": false,
+        "handover": false
+      },
+      "name": "P. Mehta",
+      "login": "pmehta"
+    },
+    "m3": {
+      "memberId": "m3",
+      "id": "m3",
+      "role": "purchase",
+      "team": "Purchase",
+      "active": true,
+      "phone": "",
+      "email": "",
+      "tabs": {
+        "dashboard": true,
+        "projects": true,
+        "calendar": true,
+        "performance": false,
+        "export": false,
+        "settings": false
+      },
+      "perms": {
+        "allProjects": true,
+        "createProject": false,
+        "editProject": false,
+        "editTimeline": true,
+        "manageTeam": false,
+        "reopen": false,
+        "notes": true,
+        "download": false,
+        "allTasks": false,
+        "addTasks": true,
+        "admin": false
+      },
+      "steps": {
+        "deal": false,
+        "pi": false,
+        "vendor": true,
+        "mfg": true,
+        "shipped": false,
+        "customs": false,
+        "warehouse": false,
+        "dispatch": false,
+        "install": false,
+        "handover": false
+      },
+      "name": "K. Desai",
+      "login": "kdesai"
+    },
+    "m4": {
+      "memberId": "m4",
+      "id": "m4",
+      "role": "logistics",
+      "team": "Logistics",
+      "active": true,
+      "phone": "",
+      "email": "",
+      "tabs": {
+        "dashboard": true,
+        "projects": true,
+        "calendar": true,
+        "performance": false,
+        "export": false,
+        "settings": false
+      },
+      "perms": {
+        "allProjects": true,
+        "createProject": false,
+        "editProject": false,
+        "editTimeline": false,
+        "manageTeam": false,
+        "reopen": false,
+        "notes": true,
+        "download": false,
+        "allTasks": false,
+        "addTasks": true,
+        "admin": false
+      },
+      "steps": {
+        "deal": false,
+        "pi": false,
+        "vendor": false,
+        "mfg": false,
+        "shipped": true,
+        "customs": true,
+        "warehouse": true,
+        "dispatch": true,
+        "install": false,
+        "handover": false
+      },
+      "name": "R. Joshi",
+      "login": "rjoshi"
+    },
+    "m5": {
+      "memberId": "m5",
+      "id": "m5",
+      "role": "install",
+      "team": "Installation",
+      "active": true,
+      "phone": "98xxxxxx05",
+      "email": "",
+      "tabs": {
+        "dashboard": false,
+        "projects": true,
+        "calendar": true,
+        "performance": false,
+        "export": false,
+        "settings": false
+      },
+      "perms": {
+        "allProjects": false,
+        "createProject": false,
+        "editProject": false,
+        "editTimeline": false,
+        "manageTeam": false,
+        "reopen": false,
+        "notes": true,
+        "download": false,
+        "allTasks": false,
+        "addTasks": true,
+        "admin": false
+      },
+      "steps": {
+        "deal": false,
+        "pi": false,
+        "vendor": false,
+        "mfg": false,
+        "shipped": false,
+        "customs": false,
+        "warehouse": false,
+        "dispatch": false,
+        "install": true,
+        "handover": false
+      },
+      "name": "S. Khan",
+      "login": "skhan"
+    }
+  },
+  "tasks": {
+    "t1": {
+      "taskId": "t1",
+      "id": "t1",
+      "title": "Site measurement visit",
+      "date": "2026-11-30",
+      "time": "11:00",
+      "projectId": "oDemoA",
+      "assignees": [
+        "m1"
+      ],
+      "note": "",
+      "done": false,
+      "doneBy": null,
+      "doneAt": null,
+      "createdAt": "2026-11-27T05:50:00.000Z",
+      "createdBy": "m1"
+    },
+    "t2": {
+      "taskId": "t2",
+      "id": "t2",
+      "title": "Send factory production photos to client",
+      "date": "2026-12-03",
+      "time": "",
+      "projectId": "oDemoA",
+      "stepKey": "mfg",
+      "assignees": [
+        "m3"
+      ],
+      "note": "",
+      "done": false,
+      "doneBy": null,
+      "doneAt": null,
+      "createdAt": "2026-11-27T05:50:00.000Z",
+      "createdBy": "m1"
+    },
+    "t3": {
+      "taskId": "t3",
+      "id": "t3",
+      "title": "Collect signed PI from client",
+      "date": "2026-11-29",
+      "time": "",
+      "projectId": "oDemoC",
+      "stepKey": "pi",
+      "assignees": [
+        "m2"
+      ],
+      "note": "",
+      "done": false,
+      "doneBy": null,
+      "doneAt": null,
+      "createdAt": "2026-11-27T05:50:00.000Z",
+      "createdBy": "m1"
+    },
+    "t4": {
+      "taskId": "t4",
+      "id": "t4",
+      "title": "Flooring check with client contractor",
+      "date": "2026-11-30",
+      "time": "",
+      "projectId": "oDemoB",
+      "assignees": [
+        "m5",
+        "m4"
+      ],
+      "note": "",
+      "done": false,
+      "doneBy": null,
+      "doneAt": null,
+      "createdAt": "2026-11-27T05:50:00.000Z",
+      "createdBy": "m1"
+    },
+    "t5": {
+      "taskId": "t5",
+      "id": "t5",
+      "title": "Expo stall booking",
+      "date": "2026-12-06",
+      "time": "",
+      "projectId": "",
+      "assignees": [
+        "m0",
+        "m1"
+      ],
+      "note": "",
+      "done": false,
+      "doneBy": null,
+      "doneAt": null,
+      "createdAt": "2026-11-27T05:50:00.000Z",
+      "createdBy": "m1"
+    },
+    "t6": {
+      "taskId": "t6",
+      "id": "t6",
+      "title": "Weekly project review",
+      "date": "2026-12-02",
+      "time": "16:00",
+      "projectId": "",
+      "assignees": [
+        "m0",
+        "m1",
+        "m2",
+        "m3",
+        "m4"
+      ],
+      "note": "",
+      "done": false,
+      "doneBy": null,
+      "doneAt": null,
+      "createdAt": "2026-11-27T05:50:00.000Z",
+      "createdBy": "m1"
+    },
+    "t7": {
+      "taskId": "t7",
+      "id": "t7",
+      "title": "Handover checklist & staff training plan",
+      "date": "2026-12-01",
+      "time": "",
+      "projectId": "oDemoB",
+      "stepKey": "handover",
+      "assignees": [
+        "m5"
+      ],
+      "note": "",
+      "done": false,
+      "doneBy": null,
+      "doneAt": null,
+      "createdAt": "2026-11-27T05:50:00.000Z",
+      "createdBy": "m1"
+    },
+    "t8": {
+      "taskId": "t8",
+      "id": "t8",
+      "title": "Call client about layout approval",
+      "date": "2026-11-30",
+      "time": "",
+      "projectId": "oDemoF",
+      "assignees": [
+        "m1"
+      ],
+      "note": "",
+      "done": true,
+      "doneBy": "m1",
+      "doneAt": "2026-11-30T05:50:00.000Z",
+      "createdAt": "2026-11-27T05:50:00.000Z",
+      "createdBy": "m1"
+    },
+    "t9": {
+      "taskId": "t9",
+      "id": "t9",
+      "title": "Follow up vendor for revised quote",
+      "date": "2026-11-26",
+      "time": "",
+      "projectId": "oDemoE",
+      "assignees": [
+        "m3"
+      ],
+      "note": "",
+      "done": true,
+      "doneBy": "m3",
+      "doneAt": "2026-11-26T05:50:00.000Z",
+      "createdAt": "2026-11-27T05:50:00.000Z",
+      "createdBy": "m1"
+    },
+    "t10": {
+      "taskId": "t10",
+      "id": "t10",
+      "title": "Warranty card dispatch",
+      "date": "2026-11-24",
+      "time": "",
+      "projectId": "oDemoD",
+      "assignees": [
+        "m4"
+      ],
+      "note": "",
+      "done": true,
+      "doneBy": "m4",
+      "doneAt": "2026-11-24T05:50:00.000Z",
+      "createdAt": "2026-11-27T05:50:00.000Z",
+      "createdBy": "m1"
     }
   },
   "logs": {
     "oDemoA": [
       {
+        "logId": "a1",
         "id": "a1",
+        "orderId": "oDemoA",
         "type": "created",
-        "text": "Order file created",
-        "by": "u1",
-        "at": "2026-11-06T09:50:00.000Z"
+        "text": "Project created · 106 days timeline · team: A. Shah, K. Desai, P. Mehta",
+        "by": "m1",
+        "at": "2026-11-06T05:50:00.000Z"
       },
       {
-        "id": "a2",
-        "type": "payment",
-        "amount": 2478000,
-        "date": "2026-11-07",
-        "ptype": "Advance",
-        "mode": "NEFT / RTGS",
-        "ref": "UTR 5520193",
-        "text": "Payment entered",
-        "by": "u2",
-        "at": "2026-11-07T09:50:00.000Z"
-      },
-      {
+        "logId": "a3",
         "id": "a3",
+        "orderId": "oDemoA",
         "type": "stage",
-        "text": "Signed step 3: Order Placed with Vendor\nFactory confirmed 35-day production.",
-        "by": "u3",
-        "at": "2026-11-10T09:50:00.000Z"
+        "text": "Signed step 3: Order Placed with Vendor\nFactory confirmed 30-day production.\nNext step (Production): 30 days",
+        "by": "m3",
+        "at": "2026-11-11T05:50:00.000Z"
       },
       {
+        "logId": "a4",
         "id": "a4",
+        "orderId": "oDemoA",
         "type": "note",
         "kind": "client",
         "text": "Client asked about delivery. Told them production ready mid-month, then shipping.",
-        "by": "u1",
-        "at": "2026-11-24T09:50:00.000Z"
-      },
-      {
-        "id": "a5",
-        "type": "note",
-        "kind": "client",
-        "text": "Status update shared with client:\nHello Mr. Mehul Patel,\n\nStatus update for your order WIN-2026-014 (Funtown Play Zone, Ahmedabad) from Winera International:\n\n✅ Order confirmed – 6 Nov 2026\n✅ Proforma invoice issued – 8 Nov 2026\n✅ Order placed with factory – 10 Nov 2026\n➡️ Now: Manufacturing in progress, expected ready by 15 Dec 2026\n🎯 Target handover: 8 Feb 2027\n\nFor any query, please contact A. Shah.\n– Team Winera International",
-        "by": "demo-me",
-        "at": "2026-11-30T06:25:35.059Z"
+        "by": "m1",
+        "at": "2026-11-24T05:50:00.000Z"
       }
     ],
     "oDemoB": [
       {
+        "logId": "b1",
         "id": "b1",
+        "orderId": "oDemoB",
         "type": "note",
         "kind": "issue",
-        "text": "Site flooring delayed by client contractor. Installation may slip by 4 days.",
-        "by": "u4",
-        "at": "2026-11-25T09:50:00.000Z"
+        "text": "Site flooring delayed by client contractor. Handover may slip by 4 days.",
+        "by": "m4",
+        "at": "2026-11-25T05:50:00.000Z"
+      }
+    ]
+  },
+  "media": {
+    "oDemoB": [
+      {
+        "fileId": "f1",
+        "id": "f1",
+        "orderId": "oDemoB",
+        "step": "mfg",
+        "name": "Factory QC photo.jpg",
+        "type": "image/svg+xml",
+        "size": 182000,
+        "at": "2026-10-21T05:50:00.000Z",
+        "by": "m3",
+        "url": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22640%22%20height%3D%22420%22%20viewBox%3D%220%200%20640%20420%22%3E%3Crect%20width%3D%22640%22%20height%3D%22420%22%20fill%3D%22%23dcd4f6%22%2F%3E%3Crect%20x%3D%2260%22%20y%3D%22250%22%20width%3D%22520%22%20height%3D%22110%22%20rx%3D%2214%22%20fill%3D%22%23151515%22%20opacity%3D%22.12%22%2F%3E%3Ccircle%20cx%3D%22500%22%20cy%3D%22120%22%20r%3D%2250%22%20fill%3D%22%23fff%22%20opacity%3D%22.6%22%2F%3E%3Ctext%20x%3D%2260%22%20y%3D%2290%22%20font-family%3D%22Arial%22%20font-size%3D%2234%22%20font-weight%3D%22700%22%20fill%3D%22%23151515%22%3EFactory%20QC%20photo%3C%2Ftext%3E%3Ctext%20x%3D%2260%22%20y%3D%22130%22%20font-family%3D%22Arial%22%20font-size%3D%2220%22%20fill%3D%22%23151515%22%20opacity%3D%22.6%22%3ESample%20photo%3C%2Ftext%3E%3C%2Fsvg%3E"
+      },
+      {
+        "fileId": "f2",
+        "id": "f2",
+        "orderId": "oDemoB",
+        "step": "mfg",
+        "name": "Packed structure.jpg",
+        "type": "image/svg+xml",
+        "size": 182000,
+        "at": "2026-10-21T05:50:00.000Z",
+        "by": "m3",
+        "url": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22640%22%20height%3D%22420%22%20viewBox%3D%220%200%20640%20420%22%3E%3Crect%20width%3D%22640%22%20height%3D%22420%22%20fill%3D%22%23cfeedd%22%2F%3E%3Crect%20x%3D%2260%22%20y%3D%22250%22%20width%3D%22520%22%20height%3D%22110%22%20rx%3D%2214%22%20fill%3D%22%23151515%22%20opacity%3D%22.12%22%2F%3E%3Ccircle%20cx%3D%22500%22%20cy%3D%22120%22%20r%3D%2250%22%20fill%3D%22%23fff%22%20opacity%3D%22.6%22%2F%3E%3Ctext%20x%3D%2260%22%20y%3D%2290%22%20font-family%3D%22Arial%22%20font-size%3D%2234%22%20font-weight%3D%22700%22%20fill%3D%22%23151515%22%3EPacked%20structure%3C%2Ftext%3E%3Ctext%20x%3D%2260%22%20y%3D%22130%22%20font-family%3D%22Arial%22%20font-size%3D%2220%22%20fill%3D%22%23151515%22%20opacity%3D%22.6%22%3ESample%20photo%3C%2Ftext%3E%3C%2Fsvg%3E"
+      },
+      {
+        "fileId": "f3",
+        "id": "f3",
+        "orderId": "oDemoB",
+        "step": "customs",
+        "name": "Bill of entry.jpg",
+        "type": "image/svg+xml",
+        "size": 182000,
+        "at": "2026-11-16T05:50:00.000Z",
+        "by": "m4",
+        "url": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22640%22%20height%3D%22420%22%20viewBox%3D%220%200%20640%20420%22%3E%3Crect%20width%3D%22640%22%20height%3D%22420%22%20fill%3D%22%23fbd9c4%22%2F%3E%3Crect%20x%3D%2260%22%20y%3D%22250%22%20width%3D%22520%22%20height%3D%22110%22%20rx%3D%2214%22%20fill%3D%22%23151515%22%20opacity%3D%22.12%22%2F%3E%3Ccircle%20cx%3D%22500%22%20cy%3D%22120%22%20r%3D%2250%22%20fill%3D%22%23fff%22%20opacity%3D%22.6%22%2F%3E%3Ctext%20x%3D%2260%22%20y%3D%2290%22%20font-family%3D%22Arial%22%20font-size%3D%2234%22%20font-weight%3D%22700%22%20fill%3D%22%23151515%22%3EBill%20of%20entry%3C%2Ftext%3E%3Ctext%20x%3D%2260%22%20y%3D%22130%22%20font-family%3D%22Arial%22%20font-size%3D%2220%22%20fill%3D%22%23151515%22%20opacity%3D%22.6%22%3ESample%20photo%3C%2Ftext%3E%3C%2Fsvg%3E"
+      },
+      {
+        "fileId": "f4",
+        "id": "f4",
+        "orderId": "oDemoB",
+        "step": "install",
+        "name": "Site progress day 1.jpg",
+        "type": "image/svg+xml",
+        "size": 182000,
+        "at": "2026-11-25T05:50:00.000Z",
+        "by": "m4",
+        "url": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22640%22%20height%3D%22420%22%20viewBox%3D%220%200%20640%20420%22%3E%3Crect%20width%3D%22640%22%20height%3D%22420%22%20fill%3D%22%23d3e7f8%22%2F%3E%3Crect%20x%3D%2260%22%20y%3D%22250%22%20width%3D%22520%22%20height%3D%22110%22%20rx%3D%2214%22%20fill%3D%22%23151515%22%20opacity%3D%22.12%22%2F%3E%3Ccircle%20cx%3D%22500%22%20cy%3D%22120%22%20r%3D%2250%22%20fill%3D%22%23fff%22%20opacity%3D%22.6%22%2F%3E%3Ctext%20x%3D%2260%22%20y%3D%2290%22%20font-family%3D%22Arial%22%20font-size%3D%2234%22%20font-weight%3D%22700%22%20fill%3D%22%23151515%22%3ESite%20progress%20day%201%3C%2Ftext%3E%3Ctext%20x%3D%2260%22%20y%3D%22130%22%20font-family%3D%22Arial%22%20font-size%3D%2220%22%20fill%3D%22%23151515%22%20opacity%3D%22.6%22%3ESample%20photo%3C%2Ftext%3E%3C%2Fsvg%3E"
+      }
+    ],
+    "oDemoA": [
+      {
+        "fileId": "f5",
+        "id": "f5",
+        "orderId": "oDemoA",
+        "step": "vendor",
+        "name": "Vendor PI.jpg",
+        "type": "image/svg+xml",
+        "size": 182000,
+        "at": "2026-11-11T05:50:00.000Z",
+        "by": "m3",
+        "url": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22640%22%20height%3D%22420%22%20viewBox%3D%220%200%20640%20420%22%3E%3Crect%20width%3D%22640%22%20height%3D%22420%22%20fill%3D%22%23f3c7ee%22%2F%3E%3Crect%20x%3D%2260%22%20y%3D%22250%22%20width%3D%22520%22%20height%3D%22110%22%20rx%3D%2214%22%20fill%3D%22%23151515%22%20opacity%3D%22.12%22%2F%3E%3Ccircle%20cx%3D%22500%22%20cy%3D%22120%22%20r%3D%2250%22%20fill%3D%22%23fff%22%20opacity%3D%22.6%22%2F%3E%3Ctext%20x%3D%2260%22%20y%3D%2290%22%20font-family%3D%22Arial%22%20font-size%3D%2234%22%20font-weight%3D%22700%22%20fill%3D%22%23151515%22%3EVendor%20PI%3C%2Ftext%3E%3Ctext%20x%3D%2260%22%20y%3D%22130%22%20font-family%3D%22Arial%22%20font-size%3D%2220%22%20fill%3D%22%23151515%22%20opacity%3D%22.6%22%3ESample%20photo%3C%2Ftext%3E%3C%2Fsvg%3E"
       }
     ]
   }

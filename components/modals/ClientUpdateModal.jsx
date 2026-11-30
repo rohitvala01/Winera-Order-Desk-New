@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { generateClientUpdate } from "@/lib/helpers";
 
-export function ClientUpdateModal({ order, onLogSent, onClose }) {
+export function ClientUpdateModal({ order = {}, onLogSent, onClose }) {
   const [text, setText] = useState(() => generateClientUpdate(order));
   const [copied, setCopied] = useState(false);
 
@@ -31,7 +31,7 @@ export function ClientUpdateModal({ order, onLogSent, onClose }) {
     <div className="ov" onClick={(e) => e.target.classList.contains("ov") && onClose()}>
       <div className="modal" role="dialog" aria-modal="true">
         <div className="mh">
-          <span className="mnum">{order.orderNo}</span>
+          <span className="mnum">{order?.orderNo || "CLIENT UPDATE"}</span>
           <h2>Client update</h2>
           <p>
             The same status message for everyone on the team. Edit if needed, then copy and send

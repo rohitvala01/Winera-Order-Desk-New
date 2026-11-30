@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { STAGES, TEAMS } from "@/lib/constants";
 import {
   cur,
@@ -11,6 +12,7 @@ import {
   pad,
   nm,
 } from "@/lib/helpers";
+import "@/styles/performance.css";
 
 export default function PerfView({ orders = [], config, onSelectStage }) {
   const [perfBy, setPerfBy] = useState("team"); // "team" | "person"
@@ -43,22 +45,24 @@ export default function PerfView({ orders = [], config, onSelectStage }) {
   const avg = ev ? Math.round((ok / ev) * 100) : null;
   const rt = rate(avg);
   const nOd = all.filter((x) => x.st === "od").length;
-  const nFin = all.filter((x) => x.st === "fin").length;
 
   // Aggregate stats by team and by person
   const T = {};
   const P = {};
-  const add = (M, k) => (M[k] = M[k] || { done: 0, ok: 0, late: 0, lateDays: 0, od: 0 });
+  const add = (M, k) =>
+    (M[k] = M[k] || { done: 0, ok: 0, late: 0, lateDays: 0, od: 0 });
 
   for (const o of orders) {
-    if (o.status === "cancelled") continue;
+    if (o.status === "can") continue;
     timeline(o, config).steps.forEach((r) => {
       const g = STAGES[r.i];
+      if (!g) return;
       const d = (o.stages || {})[g.k];
-      if (r.status === "ontime" || r.status === "late") {
+      if (r.status === "done") {
+        const isLate = r.late > 0;
         [add(T, g.team), add(P, (d && d.by) || "")].forEach((a) => {
           a.done++;
-          if (r.status === "ontime") a.ok++;
+          if (!isLate) a.ok++;
           else {
             a.late++;
             a.lateDays += r.late;
@@ -66,189 +70,179 @@ export default function PerfView({ orders = [], config, onSelectStage }) {
         });
       } else if (r.status === "overdue") {
         add(T, g.team).od++;
+        add(P, (d && d.by) || "").od++;
       }
     });
   }
 
-  const isTeam = perfBy !== "person";
-  const rows = isTeam
-    ? TEAMS.map((t) => [t, add(T, t)])
-    : Object.entries(P).sort((a, b) => b[1].done - a[1].done);
+  const rows =
+    perfBy === "team"
+      ? TEAMS.map((k) => [k, T[k] || { done: 0, ok: 0, late: 0, lateDays: 0, od: 0 }])
+      : Object.keys(P)
+          .filter(Boolean)
+          .sort((a, b) => nm(a).localeCompare(nm(b)))
+          .map((k) => [nm(k), P[k]]);
 
   return (
-    <main className="wrap">
-      {/* Page Header */}
+    <div>
+      {/* Performance Head */}
       <div className="phead">
-        <div>
-          <h1>Performance</h1>
-          <p>How every step and team is doing against the timeline</p>
+        <div className="ph-l">
+          <span className="eyebrow">Analytics</span>
+          <h1>Team Performance</h1>
+          <p className="sub">
+            Track on-time signing across all 10 stages of the pipeline.
+          </p>
+        </div>
+
+        <div className="stats">
+          <div className="stat">
+            <span>Steps evaluated</span>
+            <b>{ev}</b>
+          </div>
+          <div className={`stat ${rt.c}`}>
+            <span>On-time rate</span>
+            <b>{avg == null ? "—" : `${avg}%`}</b>
+          </div>
+          <div className={`stat ${nOd ? "bad" : ""}`}>
+            <span>Overdue now</span>
+            <b>{nOd}</b>
+          </div>
         </div>
       </div>
 
-      {/* KPI Cards */}
-      <div className="kpis">
-        <div className="kpi">
-          <span>Open orders</span>
-          <b>{open.length}</b>
-          <small>In progress or on hold</small>
-        </div>
-
-        <div className={`kpi ${nOd ? "bad" : ""}`}>
-          <span>Delayed</span>
-          <b>{nOd}</b>
-          <small>Step overdue or past target</small>
-        </div>
-
-        <div className={`kpi ${rt.c}`}>
-          <span>Steps on time</span>
-          <b>{avg == null ? "—" : `${avg}%`}</b>
-          <small>{rt.l}</small>
-        </div>
-
-        <div className="kpi ok">
-          <span>Handed over</span>
-          <b>{nFin}</b>
-          <small>Completed projects</small>
+      {/* 10-Step Pipeline Flow */}
+      <div className="card" style={{ marginBottom: 18 }}>
+        <h4 style={{ marginBottom: 10, fontSize: 14 }}>
+          Open orders waiting at each step
+        </h4>
+        <div className="pipe">
+          {STAGES.map((s, i) => {
+            const cnt = counts[i];
+            return (
+              <button
+                key={s.k}
+                type="button"
+                className={cnt === 0 ? "zero" : ""}
+                onClick={() => onSelectStage && onSelectStage(i)}
+                title={`Filter orders at step ${i + 1}: ${s.s}`}
+              >
+                <span className="n">{pad(i + 1)}</span>
+                <span className="l">{s.s}</span>
+                <span className="c">{cnt}</span>
+              </button>
+            );
+          })}
         </div>
       </div>
 
-      {/* Pipeline: open orders waiting at each step */}
+      {/* Breakdown Card */}
       <div className="card">
-        <h4>Open orders waiting at each step</h4>
-        <div className="pipewrap">
-          <div className="pipe">
-            {STAGES.map((s, i) => {
-              const count = counts[i];
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            flexWrap: "wrap",
+            gap: 12,
+            marginBottom: 16,
+          }}
+        >
+          <div>
+            <h3 style={{ fontSize: 16, fontWeight: 700 }}>
+              Step performance
+            </h3>
+            <p className="hint">
+              A step is on time when it is done within its allowed days. A late step
+              counts as poor.
+            </p>
+          </div>
+
+          <div className="segc">
+            <button
+              type="button"
+              aria-pressed={perfBy === "team"}
+              onClick={() => setPerfBy("team")}
+            >
+              By team
+            </button>
+            <button
+              type="button"
+              aria-pressed={perfBy === "person"}
+              onClick={() => setPerfBy("person")}
+            >
+              By person
+            </button>
+          </div>
+        </div>
+
+        <table className="ptable">
+          <thead>
+            <tr>
+              <th>{perfBy === "team" ? "Team" : "Person"}</th>
+              <th className="n">Steps done</th>
+              <th className="n">On time</th>
+              <th className="n">Late</th>
+              <th className="n">Avg delay</th>
+              <th className="n">Overdue now</th>
+              <th>On-time %</th>
+              <th>Rating</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(([label, s]) => {
+              const totalDone = s.done;
+              const pct = totalDone ? Math.round((s.ok / totalDone) * 100) : null;
+              const r = rate(pct);
+              const avgDelay = s.late
+                ? `${(s.lateDays / s.late).toFixed(1)} d`
+                : "—";
+
               return (
-                <button
-                  key={s.k}
-                  data-act="gostep"
-                  data-i={i}
-                  className={count ? "" : "zero"}
-                  onClick={() => onSelectStage && onSelectStage(i)}
-                >
-                  <span className="n">{pad(i + 1)}</span>
-                  <span className="l">{s.s}</span>
-                  <span className="c">{count}</span>
-                </button>
+                <tr key={label}>
+                  <td>
+                    <b>{label}</b>
+                  </td>
+                  <td className={`n ${totalDone === 0 ? "zero" : ""}`}>
+                    {totalDone}
+                  </td>
+                  <td className={`n ${s.ok === 0 ? "zero" : ""}`}>{s.ok}</td>
+                  <td className={`n ${s.late === 0 ? "zero" : "bad-t"}`}>
+                    {s.late}
+                  </td>
+                  <td className="n">{avgDelay}</td>
+                  <td className={`n ${s.od === 0 ? "zero" : "bad-t"}`}>
+                    {s.od}
+                  </td>
+                  <td>
+                    <div className="sc">
+                      <div className="bar">
+                        <i
+                          className={r.c}
+                          style={{ width: pct == null ? 0 : `${pct}%` }}
+                        />
+                      </div>
+                      <span className="mono" style={{ fontSize: 12, fontWeight: 700 }}>
+                        {pct == null ? "—" : `${pct}%`}
+                      </span>
+                    </div>
+                  </td>
+                  <td>
+                    <span className={`chip ${r.c}`}>{r.l}</span>
+                  </td>
+                </tr>
               );
             })}
-          </div>
-        </div>
+          </tbody>
+        </table>
       </div>
 
-      {/* Step performance Card matching Image 1 */}
-      {all.length > 0 ? (
-        <section className="card perfcard">
-          <h4>
-            Step performance
-            <span className="seg">
-              <button
-                type="button"
-                data-act="perfby"
-                data-v="team"
-                aria-pressed={isTeam}
-                onClick={() => setPerfBy("team")}
-              >
-                By team
-              </button>
-              <button
-                type="button"
-                data-act="perfby"
-                data-v="person"
-                aria-pressed={!isTeam}
-                onClick={() => setPerfBy("person")}
-              >
-                By person
-              </button>
-            </span>
-          </h4>
-
-          <p className="hint" style={{ margin: "-4px 0 10px" }}>
-            A step is on time when it is done within its allowed days. A late
-            step counts as poor.{" "}
-            {isTeam
-              ? "Overdue now = steps waiting past their due date today."
-              : "Person = who signed the step."}
-          </p>
-
-          <div className="tblwrap">
-            <table className="ptable">
-              <thead>
-                <tr>
-                  <th>{isTeam ? "Team" : "Person"}</th>
-                  <th className="n">Steps done</th>
-                  <th className="n">On time</th>
-                  <th className="n">Late</th>
-                  <th className="n">Avg delay</th>
-                  {isTeam && <th className="n">Overdue now</th>}
-                  <th>On-time %</th>
-                  <th>Rating</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.length === 0 ? (
-                  <tr>
-                    <td colSpan={isTeam ? 8 : 7} className="muted">
-                      No signed steps yet.
-                    </td>
-                  </tr>
-                ) : (
-                  rows.map(([k, a]) => {
-                    const evVal = a.done + (isTeam ? a.od : 0);
-                    const score = evVal ? Math.round((a.ok / evVal) * 100) : null;
-                    const rowRt = rate(score);
-                    const displayName = isTeam ? k : nm(k);
-
-                    return (
-                      <tr key={k}>
-                        <td>{displayName}</td>
-                        <td className={`n ${a.done ? "" : "zero"}`}>{a.done}</td>
-                        <td className={`n ${a.ok ? "" : "zero"}`}>{a.ok}</td>
-                        <td className={`n ${a.late ? "" : "zero"}`}>{a.late}</td>
-                        <td className={`n ${a.late ? "" : "zero"}`}>
-                          {a.late ? `${(a.lateDays / a.late).toFixed(1)} d` : "—"}
-                        </td>
-                        {isTeam && (
-                          <td className={`n ${a.od ? "" : "zero"}`}>{a.od}</td>
-                        )}
-                        <td>
-                          <div className="sc">
-                            <div className="bar">
-                              <i
-                                className={rowRt.c}
-                                style={{ width: `${score || 0}%` }}
-                              />
-                            </div>
-                            <span className="mono">
-                              {score == null ? "—" : `${score}%`}
-                            </span>
-                          </div>
-                        </td>
-                        <td className={rowRt.c ? `${rowRt.c}-t` : "muted"}>
-                          <b>{rowRt.l}</b>
-                        </td>
-                      </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
-          </div>
-        </section>
-      ) : (
-        <div className="empty">
-          <h3>No orders yet</h3>
-          <p className="muted">Performance appears once steps are signed.</p>
-        </div>
-      )}
-
-      {/* Rules of Winera Order Desk */}
-      <section className="rules" aria-label="Team rules">
+      {/* Rules Grid */}
+      <div className="rules">
         <div className="rule">
           <span className="n">1</span>
           <b>One file per order</b>
-          Everything about the order lives here: client, items, value, promises, T&amp;C.
+          Everything about the order lives here: client, items, value, promises, and T&amp;C.
         </div>
         <div className="rule">
           <span className="n">2</span>
@@ -258,14 +252,14 @@ export default function PerfView({ orders = [], config, onSelectStage }) {
         <div className="rule">
           <span className="n">3</span>
           <b>Check before you answer</b>
-          Before replying to a client, open the order here. Use &ldquo;Client update&rdquo; so everyone sends the same status.
+          Before replying to a client, open the order here. Everyone sends the same status.
         </div>
         <div className="rule">
           <span className="n">4</span>
           <b>Log every client call</b>
           Add it under Activity as Client communication, so the next person knows what was said.
         </div>
-      </section>
-    </main>
+      </div>
+    </div>
   );
 }

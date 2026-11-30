@@ -1,0 +1,8 @@
+/* --- export --- */
+.exgrid{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:18px;align-items:start}
+.exgrid aside{position:sticky;top:12px}
+.selp.wide{width:100%;max-width:none;background:var(--bg);border-color:transparent;height:auto;padding:10px 12px;border-radius:12px;font-weight:500;font-size:14px}
+.cbx-grid.tight{grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:6px}
+.cbx-grid.tight .cbx{padding:7px 10px;font-size:12.5px;border-radius:12px}
+.dtable.xs{font-size:12px}
+.dtable.xs td,.dtable.xs th{padding:6px;white-space:nowrap;max-width:160px;overflow:hidden;text-overflow:ellipsis}

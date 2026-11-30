@@ -5,10 +5,6 @@ import { STAGES, PL, STATE_LABEL, NOTE_TYPES } from "@/lib/constants";
 import {
   fd,
   fdt,
-  inr,
-  total,
-  num,
-  paymentsOf,
   timeline,
   perfOf,
   stateOf,
@@ -26,9 +22,6 @@ export function OrderFileModal({ order, logs = [], config, onClose }) {
   const c = order.client || {};
   const s = order.site || {};
   const st = order.stages || {};
-  const pays = paymentsOf(logs);
-  const paid = pays.reduce((a, p) => a + (num(p.amount) || 0), 0);
-  const tot = total(order);
 
   const tl = timeline(order, config);
   const pf = perfOf(tl);
@@ -47,18 +40,17 @@ export function OrderFileModal({ order, logs = [], config, onClose }) {
   const items = (order.items || []).filter((it) => it.name);
   const noteLogs = clientCopy
     ? []
-    : logs.filter((l) => l.type === "note").slice().reverse();
+    : (logs || []).filter((l) => l.type === "note").slice().reverse();
 
   let secNum = 0;
 
   const handleDownload = () => {
-    // Generate standalone printable HTML matching original fileModal download
     const title = `${order.orderNo || "order"} ${clientCopy ? "Client Copy" : "Order File"}`;
     const fname = `${(order.orderNo || "order").replace(/[^A-Za-z0-9-]+/g, "-")}${
       clientCopy ? "_Client-copy" : "_Order-file"
     }.html`;
 
-    const docEl = document.querySelector(".doc");
+    const docEl = document.querySelector("#orderDocContent");
     if (!docEl) return;
 
     const html = `<!DOCTYPE html>
@@ -82,7 +74,7 @@ export function OrderFileModal({ order, logs = [], config, onClose }) {
     h2 { font-size: 12.5px; letter-spacing: .12em; text-transform: uppercase; margin: 22px 0 8px; border-bottom: 1px solid #bbb; padding-bottom: 4px; font-weight: 700; color: #111; }
     table { width: 100%; border-collapse: collapse; }
     .kv th { text-align: left; width: 150px; color: #555; font-weight: 600; padding: 3px 8px 3px 0; vertical-align: top; border: 0; }
-    .kv td { padding: 3px 0; white-space: pre-wrap; border: 0; color: #111; }
+    .kv td { padding: 3px 0; white-space: pre-wrap; border: 0; color: #111; font-weight: 600; }
     .two { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
     .gt th, .gt td { border: 1px solid #bbb; padding: 5px 7px; text-align: left; vertical-align: top; }
     .gt th { background: #f1f3f5; font-size: 11.5px; color: #333; font-weight: 600; }
@@ -127,269 +119,256 @@ export function OrderFileModal({ order, logs = [], config, onClose }) {
     URL.revokeObjectURL(url);
   };
 
+  const projectTeamStr = (order.team || []).join(", ");
+
   return (
     <div
-      className="ov"
-      onClick={(e) => e.target.classList.contains("ov") && onClose()}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-[2px] p-4"
+      onClick={(e) => e.target === e.currentTarget && onClose()}
     >
-      <div className="modal wide" role="dialog" aria-modal="true">
+      <div
+        className="w-full max-w-[880px] bg-white rounded-[24px] shadow-2xl border border-[#eae8e0] p-6 sm:p-8 space-y-4 animate-in fade-in zoom-in-95 duration-150"
+        role="dialog"
+        aria-modal="true"
+      >
         {/* Modal Header */}
-        <div className="mh">
-          <span className="mnum">{order.orderNo}</span>
-          <h2>Order file</h2>
-          <p>
-            Internal copy has everything. Client copy hides vendor details, internal
-            fields and notes.
+        <div>
+          <span className="text-[11px] font-bold tracking-wider text-[#76746d] uppercase block mb-1 font-mono">
+            {order?.orderNo || ""}
+          </span>
+          <h2 className="text-[24px] font-bold text-[#151515] leading-tight">
+            Order file
+          </h2>
+          <p className="text-[13px] text-[#76746d] leading-relaxed mt-1">
+            Internal copy has everything. Client copy hides vendor details, internal fields, team and notes.
           </p>
         </div>
 
-        {/* Modal Body */}
-        <div className="mb">
-          {/* Segmented control: Internal copy vs Client copy */}
-          <div className="seg" id="fKind" style={{ marginBottom: "12px" }}>
-            <button
-              type="button"
-              data-c="0"
-              aria-pressed={!clientCopy}
-              onClick={() => setClientCopy(false)}
-            >
-              Internal copy
-            </button>
-            <button
-              type="button"
-              data-c="1"
-              aria-pressed={clientCopy}
-              onClick={() => setClientCopy(true)}
-            >
-              Client copy
-            </button>
-          </div>
+        {/* Capsule Segmented Control: Internal copy vs Client copy */}
+        <div className="inline-flex p-1 bg-[#f4f3ef] rounded-full gap-1">
+          <button
+            type="button"
+            onClick={() => setClientCopy(false)}
+            className={`px-4 py-1.5 rounded-full text-[13px] font-semibold transition ${
+              !clientCopy
+                ? "bg-[#151515] text-white shadow-xs"
+                : "text-[#151515] hover:text-black bg-transparent"
+            }`}
+          >
+            Internal copy
+          </button>
+          <button
+            type="button"
+            onClick={() => setClientCopy(true)}
+            className={`px-4 py-1.5 rounded-full text-[13px] font-semibold transition ${
+              clientCopy
+                ? "bg-[#151515] text-white shadow-xs"
+                : "text-[#151515] hover:text-black bg-transparent"
+            }`}
+          >
+            Client copy
+          </button>
+        </div>
 
-          {/* Paper Document Preview */}
-          <div className="preview" id="fPrev">
-            <div className="doc">
-              {/* Header */}
-              <div className="hd">
-                <div>
-                  <h1>{co.name || "Winera International Pvt. Ltd."}</h1>
-                  <p>{co.address || "Surat, Gujarat"}</p>
-                  <p>{[co.phone, co.web].filter(Boolean).join(" · ") || "winera.in"}</p>
-                </div>
-                <div className="tt">
-                  <b>ORDER FILE</b>
-                  <div className="no">{order.orderNo}</div>
-                  <span className="tag">
-                    {clientCopy ? "CLIENT COPY" : "INTERNAL COPY"}
-                  </span>
-                  <p>Generated {fdt(new Date().toISOString())}</p>
-                </div>
+        {/* Document Preview Sheet Box */}
+        <div className="border border-[#dedcd4] rounded-[16px] p-6 sm:p-8 max-h-[500px] overflow-y-auto bg-white shadow-inner">
+          <div id="orderDocContent" className="space-y-6 text-[#151515]">
+            {/* Document Header */}
+            <div className="flex items-start justify-between gap-6 pb-4 border-b-2 border-[#151515]">
+              <div>
+                <h1 className="text-[20px] font-bold text-[#151515] leading-snug">
+                  {co.name || "Winera International Pvt. Ltd."}
+                </h1>
+                <p className="text-[12px] text-[#76746d] mt-1">{co.address || "Surat, Gujarat"}</p>
+                <p className="text-[12px] text-[#76746d]">{[co.phone, co.web].filter(Boolean).join(" · ") || "winera.in"}</p>
               </div>
 
-              {/* 1. Client & Site */}
-              <h2>{++secNum}. CLIENT &amp; SITE</h2>
-              <div className="two">
-                <table className="kv">
-                  <tbody>
-                    <tr>
-                      <th>Client</th>
-                      <td>{c.name || "—"}</td>
+              <div className="text-right">
+                <b className="text-[22px] font-bold tracking-wider text-[#151515] block leading-tight">
+                  ORDER FILE
+                </b>
+                <div className="font-mono text-[14px] text-[#151515] font-semibold mt-0.5">
+                  {order?.orderNo || ""}
+                </div>
+                <div className="mt-1.5">
+                  <span className="border border-[#151515] px-2 py-0.5 text-[10px] font-bold tracking-widest uppercase inline-block">
+                    {clientCopy ? "CLIENT COPY" : "INTERNAL COPY"}
+                  </span>
+                </div>
+                <p className="text-[11px] text-[#76746d] mt-1">
+                  Generated {fdt(new Date().toISOString())}
+                </p>
+              </div>
+            </div>
+
+            {/* 1. Client & Site */}
+            <div>
+              <h2 className="text-[12.5px] font-bold tracking-widest uppercase border-b border-[#dedcd4] pb-1.5 text-[#151515] mb-3">
+                {++secNum}. CLIENT &amp; SITE
+              </h2>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-[13px]">
+                {/* Left column */}
+                <table className="w-full">
+                  <tbody className="divide-y-0">
+                    <tr className="align-top">
+                      <th className="text-left font-normal text-[#76746d] w-[140px] pb-1.5 pr-2">Client</th>
+                      <td className="font-semibold text-[#151515] pb-1.5">{c.name || "—"}</td>
                     </tr>
-                    {c.contact ? (
-                      <tr>
-                        <th>Contact person</th>
-                        <td>{c.contact}</td>
+                    {c.contact && (
+                      <tr className="align-top">
+                        <th className="text-left font-normal text-[#76746d] pb-1.5 pr-2">Contact person</th>
+                        <td className="font-semibold text-[#151515] pb-1.5">{c.contact}</td>
                       </tr>
-                    ) : null}
-                    {c.phone ? (
-                      <tr>
-                        <th>Phone</th>
-                        <td>{c.phone}</td>
+                    )}
+                    {c.phone && (
+                      <tr className="align-top">
+                        <th className="text-left font-normal text-[#76746d] pb-1.5 pr-2">Phone</th>
+                        <td className="font-semibold text-[#151515] pb-1.5">{c.phone}</td>
                       </tr>
-                    ) : null}
-                    {c.email ? (
-                      <tr>
-                        <th>Email</th>
-                        <td>{c.email}</td>
+                    )}
+                    {c.email && (
+                      <tr className="align-top">
+                        <th className="text-left font-normal text-[#76746d] pb-1.5 pr-2">Email</th>
+                        <td className="font-semibold text-[#151515] pb-1.5">{c.email}</td>
                       </tr>
-                    ) : null}
-                    {c.gst ? (
-                      <tr>
-                        <th>GST no.</th>
-                        <td>{c.gst}</td>
+                    )}
+                    {c.gst && (
+                      <tr className="align-top">
+                        <th className="text-left font-normal text-[#76746d] pb-1.5 pr-2">GST no.</th>
+                        <td className="font-mono font-semibold text-[#151515] pb-1.5">{c.gst}</td>
                       </tr>
-                    ) : null}
-                    {c.billing ? (
-                      <tr>
-                        <th>Billing address</th>
-                        <td>{c.billing}</td>
+                    )}
+                    {c.billing && (
+                      <tr className="align-top">
+                        <th className="text-left font-normal text-[#76746d] pb-1.5 pr-2">Billing address</th>
+                        <td className="font-semibold text-[#151515] pb-1.5 whitespace-pre-wrap">{c.billing}</td>
                       </tr>
-                    ) : null}
+                    )}
                   </tbody>
                 </table>
 
-                <table className="kv">
-                  <tbody>
-                    {s.project ? (
-                      <tr>
-                        <th>Project</th>
-                        <td>{s.project}</td>
-                      </tr>
-                    ) : null}
-                    <tr>
-                      <th>Site address</th>
-                      <td>
-                        {[s.address, s.city, s.state].filter(Boolean).join(", ") ||
-                          "—"}
+                {/* Right column */}
+                <table className="w-full">
+                  <tbody className="divide-y-0">
+                    <tr className="align-top">
+                      <th className="text-left font-normal text-[#76746d] w-[140px] pb-1.5 pr-2">Project</th>
+                      <td className="font-semibold text-[#151515] pb-1.5">{s.project || "—"}</td>
+                    </tr>
+                    <tr className="align-top">
+                      <th className="text-left font-normal text-[#76746d] pb-1.5 pr-2">Site address</th>
+                      <td className="font-semibold text-[#151515] pb-1.5">
+                        {[s.address, s.city, s.state].filter(Boolean).join(", ") || "—"}
                       </td>
                     </tr>
-                    {s.area ? (
-                      <tr>
-                        <th>Area</th>
-                        <td>{s.area} sq ft</td>
+                    {s.area && (
+                      <tr className="align-top">
+                        <th className="text-left font-normal text-[#76746d] pb-1.5 pr-2">Area</th>
+                        <td className="font-semibold text-[#151515] pb-1.5">{s.area} sq ft</td>
                       </tr>
-                    ) : null}
-                    {(order.products || []).length > 0 ? (
-                      <tr>
-                        <th>Product lines</th>
-                        <td>
+                    )}
+                    {(order.products || []).length > 0 && (
+                      <tr className="align-top">
+                        <th className="text-left font-normal text-[#76746d] pb-1.5 pr-2">Product lines</th>
+                        <td className="font-semibold text-[#151515] pb-1.5">
                           {order.products.map((p) => PL[p] || p).join(", ")}
                         </td>
                       </tr>
-                    ) : null}
-                    {order.salesPerson ? (
-                      <tr>
-                        <th>Sales person</th>
-                        <td>{order.salesPerson}</td>
+                    )}
+                    {order.salesPerson && (
+                      <tr className="align-top">
+                        <th className="text-left font-normal text-[#76746d] pb-1.5 pr-2">Sales person</th>
+                        <td className="font-semibold text-[#151515] pb-1.5">{order.salesPerson}</td>
                       </tr>
-                    ) : null}
-                    {order.dealDate ? (
-                      <tr>
-                        <th>Deal date</th>
-                        <td>{fd(order.dealDate)}</td>
+                    )}
+                    {!clientCopy && projectTeamStr && (
+                      <tr className="align-top">
+                        <th className="text-left font-normal text-[#76746d] pb-1.5 pr-2">Project team</th>
+                        <td className="font-semibold text-[#151515] pb-1.5">{projectTeamStr}</td>
                       </tr>
-                    ) : null}
-                    {order.handoverBy ? (
-                      <tr>
-                        <th>Target handover</th>
-                        <td>{fd(order.handoverBy)}</td>
+                    )}
+                    {order.dealDate && (
+                      <tr className="align-top">
+                        <th className="text-left font-normal text-[#76746d] pb-1.5 pr-2">Deal date</th>
+                        <td className="font-semibold text-[#151515] pb-1.5">{fd(order.dealDate)}</td>
                       </tr>
-                    ) : null}
-                    <tr>
-                      <th>Status</th>
-                      <td>{STATE_LABEL[stateOf(order)]}</td>
+                    )}
+                    {order.handoverBy && (
+                      <tr className="align-top">
+                        <th className="text-left font-normal text-[#76746d] pb-1.5 pr-2">Target handover</th>
+                        <td className="font-semibold text-[#151515] pb-1.5">{fd(order.handoverBy)}</td>
+                      </tr>
+                    )}
+                    <tr className="align-top">
+                      <th className="text-left font-normal text-[#76746d] pb-1.5 pr-2">Status</th>
+                      <td className="font-semibold text-[#151515] pb-1.5">{STATE_LABEL[stateOf(order)]}</td>
                     </tr>
                   </tbody>
                 </table>
               </div>
+            </div>
 
-              {/* 2. Items */}
-              {items.length > 0 && (
-                <>
-                  <h2>{++secNum}. ITEMS</h2>
-                  <table className="gt">
-                    <thead>
-                      <tr>
-                        <th>#</th>
-                        <th>Item</th>
-                        <th>Qty</th>
-                        {!clientCopy && <th>Vendor</th>}
-                        <th>Remarks</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {items.map((it, i) => (
-                        <tr key={i}>
-                          <td>{i + 1}</td>
-                          <td>{it.name}</td>
-                          <td className="r">{it.qty}</td>
-                          {!clientCopy && <td>{it.vendor || "—"}</td>}
-                          <td>{it.note || "—"}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </>
-              )}
-
-              {/* 3. Commercials */}
-              <h2>{++secNum}. COMMERCIALS</h2>
-              <table className="kv">
-                <tbody>
-                  {order.value && num(order.value.amount) != null && (
-                    <tr>
-                      <th>Order value excl. GST</th>
-                      <td>{inr(order.value.amount)}</td>
-                    </tr>
-                  )}
-                  {order.value && order.value.gst != null && (
-                    <tr>
-                      <th>GST</th>
-                      <td>{order.value.gst}%</td>
-                    </tr>
-                  )}
-                  <tr>
-                    <th>Total incl. GST</th>
-                    <td>{inr(tot || null)}</td>
-                  </tr>
-                  <tr>
-                    <th>Received so far</th>
-                    <td>{inr(paid)}</td>
-                  </tr>
-                  <tr>
-                    <th>Balance</th>
-                    <td>{tot ? inr(tot - paid) : "—"}</td>
-                  </tr>
-                </tbody>
-              </table>
-
-              {pays.length > 0 && (
-                <table className="gt" style={{ marginTop: "8px" }}>
+            {/* 2. Items (if items exist) */}
+            {items.length > 0 && (
+              <div>
+                <h2 className="text-[12.5px] font-bold tracking-widest uppercase border-b border-[#dedcd4] pb-1.5 text-[#151515] mb-3">
+                  {++secNum}. ITEMS
+                </h2>
+                <table className="w-full border-collapse border border-[#dedcd4] text-[12.5px]">
                   <thead>
-                    <tr>
-                      <th>Date</th>
-                      <th>Type</th>
-                      <th>Mode</th>
-                      <th>Reference</th>
-                      <th>Amount</th>
+                    <tr className="bg-[#f1f3f5] text-[#151515]">
+                      <th className="border border-[#dedcd4] p-2 text-left w-10">#</th>
+                      <th className="border border-[#dedcd4] p-2 text-left">Item</th>
+                      <th className="border border-[#dedcd4] p-2 text-right w-16">Qty</th>
+                      {!clientCopy && <th className="border border-[#dedcd4] p-2 text-left">Vendor</th>}
+                      <th className="border border-[#dedcd4] p-2 text-left">Remarks</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {pays.map((p, idx) => (
-                      <tr key={idx}>
-                        <td>{fd(p.date)}</td>
-                        <td>{p.ptype || "Payment"}</td>
-                        <td>{p.mode || "—"}</td>
-                        <td>{p.ref || "—"}</td>
-                        <td className="r">{inr(p.amount)}</td>
+                    {items.map((it, i) => (
+                      <tr key={i}>
+                        <td className="border border-[#dedcd4] p-2">{i + 1}</td>
+                        <td className="border border-[#dedcd4] p-2 font-semibold">{it.name}</td>
+                        <td className="border border-[#dedcd4] p-2 text-right font-mono">{it.qty}</td>
+                        {!clientCopy && <td className="border border-[#dedcd4] p-2">{it.vendor || "—"}</td>}
+                        <td className="border border-[#dedcd4] p-2 text-[#76746d]">{it.note || "—"}</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
-              )}
+              </div>
+            )}
 
-              {/* 4. Commitments to client */}
-              {order.promises ? (
-                <>
-                  <h2>{++secNum}. COMMITMENTS TO CLIENT</h2>
-                  <div className="box">{order.promises}</div>
-                </>
-              ) : null}
+            {/* Commitments to Client */}
+            {order.promises && (
+              <div>
+                <h2 className="text-[12.5px] font-bold tracking-widest uppercase border-b border-[#dedcd4] pb-1.5 text-[#151515] mb-3">
+                  {++secNum}. COMMITMENTS TO CLIENT
+                </h2>
+                <div className="border-l-3 border-[#151515] p-3 bg-[#f6f6f6] text-[13px] rounded-r-lg whitespace-pre-wrap leading-relaxed">
+                  {order.promises}
+                </div>
+              </div>
+            )}
 
-              {/* 5. Order Progress */}
-              <h2>{++secNum}. ORDER PROGRESS</h2>
-              <table className="gt">
+            {/* Order Progress */}
+            <div>
+              <h2 className="text-[12.5px] font-bold tracking-widest uppercase border-b border-[#dedcd4] pb-1.5 text-[#151515] mb-3">
+                {++secNum}. ORDER PROGRESS
+              </h2>
+              <table className="w-full border-collapse border border-[#dedcd4] text-[12.5px]">
                 <thead>
-                  <tr>
-                    <th>#</th>
-                    <th>Step</th>
-                    <th>Date</th>
-                    <th>Details</th>
-                    <th>Signed by</th>
+                  <tr className="bg-[#f1f3f5] text-[#151515]">
+                    <th className="border border-[#dedcd4] p-2 text-left w-9">#</th>
+                    <th className="border border-[#dedcd4] p-2 text-left">Step</th>
+                    <th className="border border-[#dedcd4] p-2 text-left w-24">Date</th>
+                    <th className="border border-[#dedcd4] p-2 text-left">Details</th>
+                    <th className="border border-[#dedcd4] p-2 text-left w-28">Signed by</th>
                     {!clientCopy && (
                       <>
-                        <th>Allowed</th>
-                        <th>Due</th>
-                        <th>Timeline</th>
+                        <th className="border border-[#dedcd4] p-2 text-right w-16">Allowed</th>
+                        <th className="border border-[#dedcd4] p-2 text-left w-24">Due</th>
+                        <th className="border border-[#dedcd4] p-2 text-left w-24">Timeline</th>
                       </>
                     )}
                   </tr>
@@ -404,66 +383,62 @@ export function OrderFileModal({ order, logs = [], config, onClose }) {
                     let det = null;
                     if (done) {
                       det = (
-                        <div>
+                        <div className="space-y-0.5">
                           {g.f
                             .filter((fl) => !(clientCopy && fl.i))
                             .map((fl) => {
                               const sv = fieldVal(fl, (d.f || {})[fl.k]);
                               return sv ? (
-                                <div key={fl.k}>
+                                <div key={fl.k} className="text-[12px]">
                                   {fl.l}: <b>{sv}</b>
                                 </div>
                               ) : null;
                             })}
                           {d.note && !clientCopy && (
-                            <div className="nt">{d.note}</div>
+                            <div className="text-[11.5px] text-[#76746d] italic mt-1">{d.note}</div>
                           )}
                         </div>
                       );
                     } else if (na) {
                       det = (
-                        <div>
-                          Not applicable
-                          {d.note && !clientCopy ? `: ${d.note}` : ""}
+                        <div className="text-[#76746d] italic">
+                          Not applicable{d.note && !clientCopy ? `: ${d.note}` : ""}
                         </div>
                       );
                     }
 
                     return (
-                      <tr key={g.k} className={done ? "d" : na ? "na" : "p"}>
-                        <td>{i + 1}</td>
-                        <td>
-                          <b>{clientCopy ? g.client : g.t}</b>
-                          {!clientCopy && (
-                            <>
-                              <br />
-                              <small>{g.team}</small>
-                            </>
-                          )}
+                      <tr
+                        key={g.k}
+                        className={done ? "bg-white" : na ? "bg-neutral-50/50 text-[#76746d]" : "text-[#76746d]"}
+                      >
+                        <td className="border border-[#dedcd4] p-2">{i + 1}</td>
+                        <td className="border border-[#dedcd4] p-2">
+                          <b className="text-[#151515] block">{clientCopy ? g.client : g.t}</b>
+                          {!clientCopy && <small className="text-[#76746d]">{g.team}</small>}
                         </td>
-                        <td>{done || na ? fd(d.date) : "Pending"}</td>
-                        <td>{det}</td>
-                        <td>
+                        <td className="border border-[#dedcd4] p-2">{done || na ? fd(d.date) : "Pending"}</td>
+                        <td className="border border-[#dedcd4] p-2">{det || "—"}</td>
+                        <td className="border border-[#dedcd4] p-2">
                           {done || na ? (
-                            <>
-                              {nm(d.by)}
-                              <br />
-                              <small>{fdt(d.at)}</small>
-                            </>
-                          ) : null}
+                            <div>
+                              <span className="font-semibold text-[#151515] block">{nm(d.by)}</span>
+                              <small className="text-[#76746d] text-[11px]">{fdt(d.at)}</small>
+                            </div>
+                          ) : "—"}
                         </td>
                         {!clientCopy && (
                           <>
-                            <td className="r">
+                            <td className="border border-[#dedcd4] p-2 text-right font-mono">
                               {r.status === "na" ? "—" : `${r.days}d`}
                             </td>
-                            <td>{r.due ? fd(r.due) : "—"}</td>
+                            <td className="border border-[#dedcd4] p-2">{r.due ? fd(r.due) : "—"}</td>
                             <td
-                              className={
+                              className={`border border-[#dedcd4] p-2 font-semibold ${
                                 r.status === "late" || r.status === "overdue"
-                                  ? "bad"
-                                  : ""
-                              }
+                                  ? "text-[#dc3c3d]"
+                                  : "text-[#151515]"
+                              }`}
                             >
                               {tst(r)}
                             </td>
@@ -474,27 +449,32 @@ export function OrderFileModal({ order, logs = [], config, onClose }) {
                   })}
                 </tbody>
               </table>
+
               {!clientCopy && (
-                <p style={{ margin: "8px 0 0" }}>
+                <p className="text-[12px] text-[#76746d] mt-2">
                   Performance:{" "}
-                  <b>
+                  <b className="text-[#151515]">
                     {pf.score == null ? "—" : `${pf.score}% (${pf.rating.l})`}
                   </b>{" "}
                   · {finished(order) ? "Handed over " : "Planned handover "}
                   {fd(tl.end)} · {tl.total}-day plan
                 </p>
               )}
+            </div>
 
-              {/* 6. Terms & conditions */}
-              {((order.tnc && order.tnc.length > 0) || order.extraTerms) && (
-                <>
-                  <h2>{++secNum}. TERMS &amp; CONDITIONS</h2>
+            {/* Terms & Conditions */}
+            {((order.tnc && order.tnc.length > 0) || order.extraTerms) && (
+              <div>
+                <h2 className="text-[12.5px] font-bold tracking-widest uppercase border-b border-[#dedcd4] pb-1.5 text-[#151515] mb-3">
+                  {++secNum}. TERMS &amp; CONDITIONS
+                </h2>
+                <div className="space-y-3 text-[12.5px]">
                   {(order.tnc || []).map((t, i) => (
                     <div key={t.key || i}>
-                      <div className="tsh">
+                      <div className="font-bold text-[#151515] mb-1">
                         {i + 1}. {t.title}
                       </div>
-                      <ol>
+                      <ol className="list-decimal pl-5 space-y-1 text-[#76746d] leading-relaxed">
                         {String(t.text || "")
                           .split("\n")
                           .filter((x) => x.trim())
@@ -505,12 +485,12 @@ export function OrderFileModal({ order, logs = [], config, onClose }) {
                     </div>
                   ))}
 
-                  {order.extraTerms ? (
+                  {order.extraTerms && (
                     <div>
-                      <div className="tsh">
+                      <div className="font-bold text-[#151515] mb-1">
                         {(order.tnc || []).length + 1}. Order-specific terms
                       </div>
-                      <ol>
+                      <ol className="list-decimal pl-5 space-y-1 text-[#76746d] leading-relaxed">
                         {String(order.extraTerms)
                           .split("\n")
                           .filter((x) => x.trim())
@@ -519,79 +499,81 @@ export function OrderFileModal({ order, logs = [], config, onClose }) {
                           ))}
                       </ol>
                     </div>
-                  ) : null}
-                </>
-              )}
-
-              {/* 7. Communication log */}
-              {!clientCopy && noteLogs.length > 0 && (
-                <>
-                  <h2>{++secNum}. COMMUNICATION LOG</h2>
-                  <table className="gt">
-                    <thead>
-                      <tr>
-                        <th>When</th>
-                        <th>Type</th>
-                        <th>Note</th>
-                        <th>By</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {noteLogs.map((l) => (
-                        <tr key={l.id}>
-                          <td>{fdt(l.at)}</td>
-                          <td>{NOTE_TYPES[l.kind] || "Note"}</td>
-                          <td style={{ whiteSpace: "pre-wrap" }}>{l.text}</td>
-                          <td>{nm(l.by)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </>
-              )}
-
-              {/* Signatures */}
-              <div className="sig">
-                <div>
-                  <div className="ln">
-                    For {co.name || "Winera International Pvt. Ltd."}
-                    <br />
-                    Authorised signatory
-                    {co.signatory ? `: ${co.signatory}` : ""}
-                  </div>
+                  )}
                 </div>
-                <div>
-                  <div className="ln">
-                    Client acceptance
-                    <br />
-                    Name, signature &amp; date
-                  </div>
+              </div>
+            )}
+
+            {/* Communication Log */}
+            {!clientCopy && noteLogs.length > 0 && (
+              <div>
+                <h2 className="text-[12.5px] font-bold tracking-widest uppercase border-b border-[#dedcd4] pb-1.5 text-[#151515] mb-3">
+                  {++secNum}. COMMUNICATION LOG
+                </h2>
+                <table className="w-full border-collapse border border-[#dedcd4] text-[12.5px]">
+                  <thead>
+                    <tr className="bg-[#f1f3f5] text-[#151515]">
+                      <th className="border border-[#dedcd4] p-2 text-left w-36">When</th>
+                      <th className="border border-[#dedcd4] p-2 text-left w-24">Type</th>
+                      <th className="border border-[#dedcd4] p-2 text-left">Note</th>
+                      <th className="border border-[#dedcd4] p-2 text-left w-28">By</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {noteLogs.map((l) => (
+                      <tr key={l.id}>
+                        <td className="border border-[#dedcd4] p-2">{fdt(l.at)}</td>
+                        <td className="border border-[#dedcd4] p-2 font-semibold">
+                          {NOTE_TYPES[l.kind] || "Note"}
+                        </td>
+                        <td className="border border-[#dedcd4] p-2 whitespace-pre-wrap">{l.text}</td>
+                        <td className="border border-[#dedcd4] p-2">{nm(l.by)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            {/* Signatures */}
+            <div className="grid grid-cols-2 gap-12 pt-8 text-[12.5px]">
+              <div>
+                <div className="border-t border-[#151515] pt-2">
+                  <span className="font-semibold block">For {co.name || "Winera International Pvt. Ltd."}</span>
+                  <span className="text-[#76746d]">
+                    Authorised signatory{co.signatory ? `: ${co.signatory}` : ""}
+                  </span>
                 </div>
               </div>
 
-              {/* Footer text */}
-              <div className="ft">
-                This order file is the single source of truth for order{" "}
-                {order.orderNo}. Each step shows who signed it and when.
+              <div>
+                <div className="border-t border-[#151515] pt-2">
+                  <span className="font-semibold block">Client acceptance</span>
+                  <span className="text-[#76746d]">Name, signature &amp; date</span>
+                </div>
               </div>
             </div>
-          </div>
 
-          <p className="hint" style={{ marginTop: "10px" }}>
-            After downloading, open the file in your browser and press Ctrl+P (or
-            Share → Print) to save it as PDF.
-          </p>
+            {/* Footer Notice */}
+            <div className="text-[11px] text-[#76746d] pt-4 border-t border-[#dedcd4]">
+              This order file is the single source of truth for order {order?.orderNo || ""}. Each step shows who signed it and when.
+            </div>
+          </div>
         </div>
 
-        {/* Modal Footer */}
-        <div className="mf">
-          <button type="button" className="btn" onClick={onClose}>
+        {/* Modal Actions */}
+        <div className="flex items-center justify-end gap-2.5 pt-2">
+          <button
+            type="button"
+            onClick={onClose}
+            className="px-5 py-2.5 rounded-full border border-[#dedcd4] bg-white text-[#151515] text-[13.5px] font-semibold hover:bg-[#f4f3ef] transition shadow-xs"
+          >
             Close
           </button>
           <button
             type="button"
-            className="btn primary"
             onClick={handleDownload}
+            className="px-6 py-2.5 rounded-full bg-[#151515] text-white text-[13.5px] font-semibold hover:bg-black transition shadow-xs"
           >
             Download file
           </button>

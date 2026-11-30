@@ -48,6 +48,7 @@ export async function POST(request) {
       site: body.site || {},
       products: body.products || [],
       items: body.items || [],
+      team: body.team || [],
       value: body.value || { amount: 0, gst: 18 },
       promises: body.promises || "",
       extraTerms: body.extraTerms || "",
