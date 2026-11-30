@@ -1,0 +1,373 @@
+{
+  "config": {
+    "company": {
+      "name": "Winera International Pvt. Ltd.",
+      "address": "Surat, Gujarat",
+      "phone": "",
+      "web": "winera.in",
+      "signatory": ""
+    },
+    "planDays": [
+      2,
+      2,
+      3,
+      30,
+      30,
+      2,
+      2,
+      25,
+      5
+    ],
+    "tnc": [
+      {
+        "key": "general",
+        "title": "General terms (all orders)",
+        "products": [
+          "*"
+        ],
+        "text": "Prices as per the approved quotation / PI. GST extra as applicable.\nPayment as per PI. Material is dispatched only after full payment.\nChinese New Year factory holiday is not counted in the delivery timeline.\nWarranty 12 months from handover against manufacturing defects."
+      },
+      {
+        "key": "softplay",
+        "title": "Softplay",
+        "products": [
+          "softplay"
+        ],
+        "text": "Design and colours as per the approved 3D layout.\nNetting, foam pads and balls are wear items."
+      },
+      {
+        "key": "arcade",
+        "title": "Arcade games",
+        "products": [
+          "arcade"
+        ],
+        "text": "Each machine needs an earthed 220V point; UPS / stabilizer recommended.\nButtons, joysticks and lights are wear parts."
+      }
+    ]
+  },
+  "orders": {
+    "oDemoA": {
+      "id": "oDemoA",
+      "orderNo": "WIN-2026-014",
+      "status": "active",
+      "dealDate": "2026-11-06",
+      "handoverBy": "2027-02-08",
+      "salesPerson": "A. Shah",
+      "client": {
+        "name": "Sample: Funtown Kids Pvt. Ltd.",
+        "contact": "Mr. Mehul Patel",
+        "phone": "98xxxxxx10",
+        "email": "",
+        "gst": "",
+        "billing": ""
+      },
+      "site": {
+        "project": "Funtown Play Zone",
+        "area": 4200,
+        "address": "3rd floor, City Mall",
+        "city": "Ahmedabad",
+        "state": "Gujarat"
+      },
+      "products": [
+        "softplay",
+        "arcade"
+      ],
+      "items": [
+        {
+          "name": "Softplay 3-level structure",
+          "qty": 1,
+          "vendor": "Factory A",
+          "note": "Jungle theme"
+        },
+        {
+          "name": "Arcade machines (assorted)",
+          "qty": 12,
+          "vendor": "Factory B",
+          "note": "As per model list"
+        }
+      ],
+      "value": {
+        "amount": 4200000,
+        "gst": 18
+      },
+      "promises": "2 extra air hockey pucks free. Staff training for 2 days.",
+      "extraTerms": "",
+      "tnc": [
+        {
+          "key": "general",
+          "title": "General terms (all orders)",
+          "text": "Prices as per the approved quotation / PI. GST extra as applicable.\nPayment as per PI. Material is dispatched only after full payment.\nChinese New Year factory holiday is not counted in the delivery timeline.\nWarranty 12 months from handover against manufacturing defects."
+        },
+        {
+          "key": "softplay",
+          "title": "Softplay",
+          "text": "Design and colours as per the approved 3D layout.\nNetting, foam pads and balls are wear items."
+        },
+        {
+          "key": "arcade",
+          "title": "Arcade games",
+          "text": "Each machine needs an earthed 220V point; UPS / stabilizer recommended.\nButtons, joysticks and lights are wear parts."
+        }
+      ],
+      "plan": [
+        2,
+        2,
+        3,
+        30,
+        30,
+        2,
+        2,
+        25,
+        5
+      ],
+      "stages": {
+        "deal": {
+          "st": "done",
+          "date": "2026-11-06",
+          "f": {
+            "poRef": "PO-FT-118",
+            "layout": "Yes",
+            "submittedTo": "P. Mehta"
+          },
+          "note": "",
+          "by": "u1",
+          "at": "2026-11-06T09:50:00.000Z"
+        },
+        "pi": {
+          "st": "done",
+          "date": "2026-11-08",
+          "f": {
+            "piNo": "PI/26-27/0142",
+            "piAmount": 4956000,
+            "sentVia": "Email"
+          },
+          "note": "",
+          "by": "u2",
+          "at": "2026-11-08T09:50:00.000Z"
+        },
+        "vendor": {
+          "st": "done",
+          "date": "2026-11-10",
+          "f": {
+            "vendor": "Factory A + Factory B",
+            "vendorInv": "FA-8812 / FB-2291",
+            "readyBy": "2026-12-15"
+          },
+          "note": "Factory confirmed 35-day production.",
+          "by": "u3",
+          "at": "2026-11-10T09:50:00.000Z"
+        }
+      },
+      "createdAt": "2026-11-06T09:50:00.000Z",
+      "createdBy": "u1",
+      "updatedAt": "2026-11-10T09:50:00.000Z",
+      "updatedBy": "u3"
+    },
+    "oDemoB": {
+      "id": "oDemoB",
+      "orderNo": "WIN-2026-009",
+      "status": "active",
+      "dealDate": "2026-09-11",
+      "handoverBy": "2026-11-27",
+      "salesPerson": "R. Joshi",
+      "client": {
+        "name": "Sample: Skyjump Adventures",
+        "contact": "Ms. Neha Rao",
+        "phone": "",
+        "email": "",
+        "gst": "",
+        "billing": ""
+      },
+      "site": {
+        "project": "Skyjump Trampoline Park",
+        "area": 9000,
+        "address": "",
+        "city": "Pune",
+        "state": "Maharashtra"
+      },
+      "products": [
+        "trampoline",
+        "vr"
+      ],
+      "items": [
+        {
+          "name": "Trampoline park structure",
+          "qty": 1,
+          "vendor": "Factory C",
+          "note": ""
+        }
+      ],
+      "value": {
+        "amount": 6500000,
+        "gst": 18
+      },
+      "promises": "",
+      "extraTerms": "",
+      "tnc": [
+        {
+          "key": "general",
+          "title": "General terms (all orders)",
+          "text": "Prices as per the approved quotation / PI. GST extra as applicable.\nPayment as per PI. Material is dispatched only after full payment.\nChinese New Year factory holiday is not counted in the delivery timeline.\nWarranty 12 months from handover against manufacturing defects."
+        }
+      ],
+      "plan": [
+        2,
+        2,
+        3,
+        30,
+        30,
+        2,
+        2,
+        25,
+        5
+      ],
+      "stages": {
+        "deal": {
+          "st": "done",
+          "date": "2026-09-11",
+          "f": {},
+          "note": "",
+          "by": "u4",
+          "at": "2026-09-11T09:50:00.000Z"
+        },
+        "pi": {
+          "st": "done",
+          "date": "2026-09-12",
+          "f": {
+            "piNo": "PI/26-27/0101"
+          },
+          "note": "",
+          "by": "u2",
+          "at": "2026-09-12T09:50:00.000Z"
+        },
+        "vendor": {
+          "st": "done",
+          "date": "2026-09-14",
+          "f": {
+            "vendor": "Factory C"
+          },
+          "note": "",
+          "by": "u3",
+          "at": "2026-09-14T09:50:00.000Z"
+        },
+        "mfg": {
+          "st": "done",
+          "date": "2026-10-21",
+          "f": {
+            "photos": "Yes"
+          },
+          "note": "",
+          "by": "u3",
+          "at": "2026-10-21T09:50:00.000Z"
+        },
+        "shipped": {
+          "st": "done",
+          "date": "2026-10-23",
+          "f": {
+            "mode": "Sea",
+            "tracking": "MSKU 448190-2",
+            "eta": "2026-11-18"
+          },
+          "note": "",
+          "by": "u4",
+          "at": "2026-10-23T09:50:00.000Z"
+        },
+        "warehouse": {
+          "st": "done",
+          "date": "2026-11-19",
+          "f": {
+            "customs": "Yes",
+            "condition": "All OK"
+          },
+          "note": "",
+          "by": "u4",
+          "at": "2026-11-19T09:50:00.000Z"
+        },
+        "dispatch": {
+          "st": "done",
+          "date": "2026-11-21",
+          "f": {
+            "transporter": "VRL Logistics",
+            "lr": "GJ05 AB 1234",
+            "deliveryBy": "2026-11-24"
+          },
+          "note": "",
+          "by": "u4",
+          "at": "2026-11-21T09:50:00.000Z"
+        },
+        "install": {
+          "st": "done",
+          "date": "2026-11-25",
+          "f": {
+            "lead": "Team lead: S. Khan",
+            "siteReady": "No",
+            "doneBy": "2026-12-04"
+          },
+          "note": "Flooring not finished at site; team started on available area.",
+          "by": "u4",
+          "at": "2026-11-25T09:50:00.000Z"
+        }
+      },
+      "createdAt": "2026-09-11T09:50:00.000Z",
+      "createdBy": "u4",
+      "updatedAt": "2026-11-25T09:50:00.000Z",
+      "updatedBy": "u4"
+    }
+  },
+  "logs": {
+    "oDemoA": [
+      {
+        "id": "a1",
+        "type": "created",
+        "text": "Order file created",
+        "by": "u1",
+        "at": "2026-11-06T09:50:00.000Z"
+      },
+      {
+        "id": "a2",
+        "type": "payment",
+        "amount": 2478000,
+        "date": "2026-11-07",
+        "ptype": "Advance",
+        "mode": "NEFT / RTGS",
+        "ref": "UTR 5520193",
+        "text": "Payment entered",
+        "by": "u2",
+        "at": "2026-11-07T09:50:00.000Z"
+      },
+      {
+        "id": "a3",
+        "type": "stage",
+        "text": "Signed step 3: Order Placed with Vendor\nFactory confirmed 35-day production.",
+        "by": "u3",
+        "at": "2026-11-10T09:50:00.000Z"
+      },
+      {
+        "id": "a4",
+        "type": "note",
+        "kind": "client",
+        "text": "Client asked about delivery. Told them production ready mid-month, then shipping.",
+        "by": "u1",
+        "at": "2026-11-24T09:50:00.000Z"
+      },
+      {
+        "id": "a5",
+        "type": "note",
+        "kind": "client",
+        "text": "Status update shared with client:\nHello Mr. Mehul Patel,\n\nStatus update for your order WIN-2026-014 (Funtown Play Zone, Ahmedabad) from Winera International:\n\n✅ Order confirmed – 6 Nov 2026\n✅ Proforma invoice issued – 8 Nov 2026\n✅ Order placed with factory – 10 Nov 2026\n➡️ Now: Manufacturing in progress, expected ready by 15 Dec 2026\n🎯 Target handover: 8 Feb 2027\n\nFor any query, please contact A. Shah.\n– Team Winera International",
+        "by": "demo-me",
+        "at": "2026-11-30T06:25:35.059Z"
+      }
+    ],
+    "oDemoB": [
+      {
+        "id": "b1",
+        "type": "note",
+        "kind": "issue",
+        "text": "Site flooring delayed by client contractor. Installation may slip by 4 days.",
+        "by": "u4",
+        "at": "2026-11-25T09:50:00.000Z"
+      }
+    ]
+  }
+}
