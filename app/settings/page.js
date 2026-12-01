@@ -36,9 +36,13 @@ function SettingsPageContent() {
   // Modals
   const [memberModal, setMemberModal] = useState(null); // { mode, member }
   const [confirmDelete, setConfirmDelete] = useState(null); // member to delete
+  const [confirmRestore, setConfirmRestore] = useState(null); // { filename, backup }
   const [tncModal, setTncModal] = useState(null); // { mode, section, index }
   const [companyModal, setCompanyModal] = useState(false);
   const [timelineModal, setTimelineModal] = useState(false);
+  const [backupInfo, setBackupInfo] = useState({ liveCounts: null, snapshots: [] });
+  const [backingUp, setBackingUp] = useState(false);
+  const [restoring, setRestoring] = useState(false);
   const [toast, setToast] = useState({ message: "", visible: false });
 
   const showToast = (message) => {
@@ -64,12 +68,31 @@ function SettingsPageContent() {
     }
   }, []);
 
+  const loadBackupInfo = useCallback(async () => {
+    try {
+      const res = await fetch("/api/backup");
+      const data = await res.json();
+      if (data.success) {
+        setBackupInfo({
+          liveCounts: data.liveCounts || {},
+          snapshots: data.snapshots || [],
+        });
+      }
+    } catch {}
+  }, []);
+
   useEffect(() => {
     loadData();
   }, [loadData]);
 
   useEffect(() => {
-    if (auth.authReady && !isAdmin && subTab === "users") {
+    if (subTab === "backup" && isAdmin) {
+      loadBackupInfo();
+    }
+  }, [subTab, isAdmin, loadBackupInfo]);
+
+  useEffect(() => {
+    if (auth.authReady && !isAdmin && (subTab === "users" || subTab === "backup")) {
       setSubTab("tnc");
     }
   }, [auth.authReady, isAdmin, subTab]);
@@ -81,6 +104,7 @@ function SettingsPageContent() {
       else if (hash === "#setup-tnc") setSubTab("tnc");
       else if (hash === "#setup-timeline") setSubTab("timeline");
       else if (hash === "#setup-company") setSubTab("company");
+      else if (hash === "#setup-backup" && isAdmin) setSubTab("backup");
     }
   }, [searchParams, isAdmin]);
 
@@ -248,6 +272,99 @@ function SettingsPageContent() {
     router.push(getFirstAllowedRoute(member));
   };
 
+  // Manual Full Backup
+  const handleCreateBackup = async () => {
+    if (!isAdmin) return;
+    if (auth.isPreview) {
+      showToast("This is a preview of what they can do. Exit preview to make changes.");
+      return;
+    }
+    setBackingUp(true);
+    try {
+      const res = await fetch("/api/backup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ createdBy: currentUser.name }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        showToast(data.error || "Failed to create backup.");
+        return;
+      }
+
+      // Download JSON file to local machine
+      const blob = new Blob([JSON.stringify(data.backup, null, 2)], {
+        type: "application/json",
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = data.filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+
+      showToast(`Backup saved: ${data.filename}`);
+      loadBackupInfo();
+    } catch {
+      showToast("Failed to create backup.");
+    } finally {
+      setBackingUp(false);
+    }
+  };
+
+  // Restore from Backup
+  const handleRestoreFileSelect = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text);
+      if (!parsed || !parsed.data || !Array.isArray(parsed.data.orders)) {
+        showToast("Invalid backup file format.");
+        return;
+      }
+      setConfirmRestore({ filename: file.name, backup: parsed });
+    } catch {
+      showToast("Could not read JSON backup file.");
+    }
+  };
+
+  const handleConfirmRestore = async () => {
+    if (!confirmRestore || !isAdmin) return;
+    if (auth.isPreview) {
+      showToast("Exit preview to restore data.");
+      return;
+    }
+    setRestoring(true);
+    try {
+      const res = await fetch("/api/backup", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(
+          confirmRestore.backup
+            ? { backup: confirmRestore.backup }
+            : { filename: confirmRestore.filename }
+        ),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        showToast(data.error || "Restore failed.");
+        return;
+      }
+      setConfirmRestore(null);
+      showToast("Platform data restored successfully from backup.");
+      loadData();
+      loadBackupInfo();
+    } catch {
+      showToast("Failed to restore backup.");
+    } finally {
+      setRestoring(false);
+    }
+  };
+
   const memberList = useMemo(() => {
     return Object.values(members).sort(
       (a, b) =>
@@ -334,6 +451,18 @@ function SettingsPageContent() {
             >
               Company
             </button>
+            {isAdmin && (
+              <button
+                type="button"
+                className={`btn ${subTab === "backup" ? "on" : ""}`}
+                onClick={() => {
+                  setSubTab("backup");
+                  if (typeof window !== "undefined") window.location.hash = "#setup-backup";
+                }}
+              >
+                Backup
+              </button>
+            )}
 
             <span className="vr"></span>
 
@@ -371,6 +500,17 @@ function SettingsPageContent() {
                 onClick={() => setCompanyModal(true)}
               >
                 Edit company details
+              </button>
+            )}
+            {subTab === "backup" && isAdmin && (
+              <button
+                type="button"
+                className="btn dark"
+                disabled={backingUp}
+                onClick={handleCreateBackup}
+              >
+                <Icon name="download" size={16} />{" "}
+                {backingUp ? "Creating backup..." : "Download backup"}
               </button>
             )}
           </div>
@@ -630,6 +770,46 @@ function SettingsPageContent() {
               </p>
             </section>
           </div>
+
+          <section
+            className="card"
+            style={{
+              marginTop: "16px",
+              display: "flex",
+              flexWrap: "wrap",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: "14px",
+            }}
+          >
+            <div>
+              <h4 style={{ marginBottom: "4px" }}>Platform backup</h4>
+              <p className="hint" style={{ margin: 0, fontSize: "13px" }}>
+                Manually download a complete local backup (<code>.json</code>) of all projects, tasks, users, logs, and settings so no data is lost if the server crashes.
+              </p>
+            </div>
+            <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "8px" }}>
+              <button
+                type="button"
+                className="btn"
+                onClick={() => {
+                  setSubTab("backup");
+                  if (typeof window !== "undefined") window.location.hash = "#setup-backup";
+                }}
+              >
+                Backup &amp; restore
+              </button>
+              <button
+                type="button"
+                className="btn dark"
+                disabled={backingUp}
+                onClick={handleCreateBackup}
+              >
+                <Icon name="download" size={16} />
+                {backingUp ? "Creating backup..." : "Download Backup"}
+              </button>
+            </div>
+          </section>
         </>
       )}
 
@@ -764,6 +944,132 @@ function SettingsPageContent() {
             </p>
           </section>
         </div>
+      )}
+
+      {/* Subtab 5: Backup & Restore */}
+      {subTab === "backup" && isAdmin && (
+        <div className="tgrid">
+          <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+            {/* Full Backup Card */}
+            <section className="card" style={{ marginBottom: 0 }}>
+              <h4>Full platform backup</h4>
+              <p className="hint" style={{ fontSize: "13px", marginBottom: "14px" }}>
+                Download a complete snapshot of all projects, tasks, users, login credentials, activity logs, T&amp;C library, timeline plan, and company details as a local <code>.json</code> file. A copy is also saved on the server inside <code>backups/</code>.
+              </p>
+
+              {backupInfo.liveCounts && (
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 mb-4">
+                  {[
+                    ["Projects", backupInfo.liveCounts.orders],
+                    ["Tasks", backupInfo.liveCounts.tasks],
+                    ["Users", backupInfo.liveCounts.members],
+                    ["Credentials", backupInfo.liveCounts.creds],
+                    ["Activity logs", backupInfo.liveCounts.logs],
+                    ["Settings", backupInfo.liveCounts.configs],
+                  ].map(([lbl, cnt]) => (
+                    <div
+                      key={lbl}
+                      className="rounded-xl bg-[#faf9f6] border border-[#ebe9e0] px-3.5 py-2.5 flex items-center justify-between"
+                    >
+                      <span className="text-xs font-semibold text-[#6f6e69]">{lbl}</span>
+                      <b className="font-mono text-sm font-bold text-[#151515]">{cnt ?? 0}</b>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  className="btn dark"
+                  disabled={backingUp}
+                  onClick={handleCreateBackup}
+                >
+                  <Icon name="download" size={16} />
+                  {backingUp ? "Creating backup..." : "Download Full Backup (.json)"}
+                </button>
+              </div>
+            </section>
+
+            {/* Saved Local Snapshots */}
+            <section className="card" style={{ marginBottom: 0 }}>
+              <h4>Saved local server backups ({backupInfo.snapshots.length})</h4>
+              {backupInfo.snapshots.length === 0 ? (
+                <p className="hint">
+                  No local backups created yet. Click <b>Download Full Backup</b> to create your first snapshot.
+                </p>
+              ) : (
+                <div className="divide-y divide-[#ebe9e0]">
+                  {backupInfo.snapshots.map((snap) => (
+                    <div
+                      key={snap.filename}
+                      className="py-3 flex flex-wrap items-center justify-between gap-3"
+                    >
+                      <div className="min-w-0">
+                        <b className="font-mono text-xs font-bold text-[#151515] block truncate">
+                          {snap.filename}
+                        </b>
+                        <small className="text-xs text-[#6f6e69] block mt-0.5">
+                          {ago(snap.exportedAt)} · {Math.max(1, Math.round((snap.size || 0) / 1024))} KB ·{" "}
+                          {snap.counts?.orders ?? 0} projects · {snap.counts?.tasks ?? 0} tasks ·{" "}
+                          {snap.counts?.members ?? 0} users
+                        </small>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <a
+                          href={`/api/backup?file=${encodeURIComponent(snap.filename)}`}
+                          className="btn sm"
+                        >
+                          <Icon name="download" size={13} /> Download
+                        </a>
+                        <button
+                          type="button"
+                          className="btn sm"
+                          onClick={() => setConfirmRestore({ filename: snap.filename })}
+                        >
+                          Restore
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+          </div>
+
+          {/* Right Side: Restore from Local File */}
+          <section className="card">
+            <h4>Restore from local file</h4>
+            <p className="hint" style={{ fontSize: "13px", marginBottom: "14px" }}>
+              If the database is reset or moved to a new server, upload any previously downloaded <code>winera-backup-*.json</code> file to restore all projects, users, passwords, tasks, and settings.
+            </p>
+            <label className="btn" style={{ cursor: "pointer", width: "100%" }}>
+              <Icon name="upload" size={15} />
+              <span>Choose backup file (.json)</span>
+              <input
+                type="file"
+                accept=".json,application/json"
+                className="hidden"
+                onChange={handleRestoreFileSelect}
+              />
+            </label>
+            <p className="hint" style={{ marginTop: "12px", color: "#b45309" }}>
+              Restoring replaces the current database contents with the snapshot from the backup file.
+            </p>
+          </section>
+        </div>
+      )}
+
+      {/* Confirm Restore Modal */}
+      {confirmRestore && (
+        <ConfirmModal
+          title="Restore from backup?"
+          message={`Are you sure you want to restore all platform data from "${confirmRestore.filename}"? This will replace current projects, tasks, users, logs, and settings in MongoDB.`}
+          okLabel={restoring ? "Restoring..." : "Yes, restore backup"}
+          isDanger={true}
+          onConfirm={handleConfirmRestore}
+          onCancel={() => !restoring && setConfirmRestore(null)}
+        />
       )}
 
       {/* Member Modal */}
