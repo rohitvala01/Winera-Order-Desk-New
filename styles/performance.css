@@ -279,6 +279,10 @@
   .rules {
     grid-template-columns: 1fr;
   }
+  .rule {
+    border-radius: 20px;
+    padding: 14px 16px;
+  }
 }
 
 .rule {

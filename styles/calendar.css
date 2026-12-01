@@ -239,6 +239,16 @@
   }
 }
 
+@media (max-width: 767px) {
+  .cal {
+    padding: 10px;
+    -webkit-overflow-scrolling: touch;
+  }
+  .ckgrid {
+    grid-template-columns: 1fr;
+  }
+}
+
 .cal {
   background: #fff;
   border-radius: var(--r);

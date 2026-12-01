@@ -34,6 +34,11 @@ export default function Shell({
 
   const [delayedCount, setDelayedCount] = useState(0);
   const [showChpw, setShowChpw] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  useEffect(() => {
+    setMobileMenuOpen(false);
+  }, [pathname]);
 
   const user = auth.user || currentUser;
   const isPreview = !!auth.isPreview;
@@ -155,6 +160,17 @@ export default function Shell({
     <>
       {/* Top Header */}
       <header className="top">
+        <button
+          type="button"
+          className="md:hidden w-9 h-9 rounded-full border border-slate-200 bg-white flex items-center justify-center text-slate-800 shrink-0"
+          aria-label="Open menu"
+          onClick={() => setMobileMenuOpen(true)}
+        >
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+            <path d="M4 7h16M4 12h16M4 17h16" />
+          </svg>
+        </button>
+
         <Link className="brand" href={homeRoute}>
           <span className="bm">W</span>
           <span>
@@ -189,17 +205,6 @@ export default function Shell({
             <b>{user.name}</b>
             <small>{roleLabel}</small>
           </div>
-          {!isPreview && (
-            <button
-              type="button"
-              className="btn sm"
-              title="Log out"
-              onClick={handleLogout}
-              style={{ marginLeft: 6 }}
-            >
-              <Icon name="logout" size={14} /> Log out
-            </button>
-          )}
         </div>
       </header>
 
@@ -218,7 +223,7 @@ export default function Shell({
       {/* Main Shell Body with Compact Perfectly-Fitted Rail */}
       <div className="body">
         <aside
-          className="w-[90px] flex-none bg-white border-r border-slate-200/90 flex flex-col justify-between items-center py-2.5 px-1 sticky top-[68px] h-[calc(100vh-68px)] overflow-hidden select-none z-10"
+          className="hidden md:flex w-[90px] flex-none bg-white border-r border-slate-200/90 flex-col justify-between items-center py-2.5 px-1 sticky top-[68px] h-[calc(100vh-68px)] overflow-hidden select-none z-10"
           aria-label="Quick actions"
         >
           {/* Top & Middle Actions Container */}
@@ -519,6 +524,202 @@ export default function Shell({
           )}
         </main>
       </div>
+
+      {/* Mobile Bottom Navigation Bar */}
+      <nav
+        className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200 px-1.5 py-1.5 flex items-center justify-around shadow-[0_-4px_20px_rgba(0,0,0,0.05)]"
+        aria-label="Mobile Navigation"
+      >
+        {navLinks.slice(0, 4).map((n) => {
+          const iconMap = {
+            dashboard: "grid",
+            projects: "board",
+            calendar: "cal",
+            performance: "chart",
+            export: "download",
+            settings: "users",
+          };
+          return (
+            <Link
+              key={n.id}
+              href={n.href}
+              className={`flex flex-col items-center justify-center px-2.5 py-1 rounded-xl min-w-[60px] transition-colors ${
+                n.active ? "text-slate-950 font-bold" : "text-slate-500 font-medium"
+              }`}
+            >
+              <span
+                className={`w-8 h-7 rounded-full flex items-center justify-center mb-0.5 ${
+                  n.active ? "bg-[#151515] text-white" : ""
+                }`}
+              >
+                <Icon name={iconMap[n.id] || "grid"} size={16} />
+              </span>
+              <span className="text-[10px] leading-tight">{n.label}</span>
+            </Link>
+          );
+        })}
+        <button
+          type="button"
+          onClick={() => setMobileMenuOpen(true)}
+          className="flex flex-col items-center justify-center px-2.5 py-1 rounded-xl min-w-[60px] text-slate-600 font-medium relative"
+        >
+          <span className="w-8 h-7 rounded-full flex items-center justify-center mb-0.5 relative">
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+              <circle cx="12" cy="5" r="1.3" fill="currentColor" />
+              <circle cx="12" cy="12" r="1.3" fill="currentColor" />
+              <circle cx="12" cy="19" r="1.3" fill="currentColor" />
+            </svg>
+            {delayedCount > 0 && (
+              <span className="absolute top-0 right-1 w-2 h-2 rounded-full bg-rose-500" />
+            )}
+          </span>
+          <span className="text-[10px] leading-tight">More</span>
+        </button>
+      </nav>
+
+      {/* Mobile Slide-Out Drawer */}
+      {mobileMenuOpen && (
+        <div
+          className="md:hidden fixed inset-0 z-50 bg-black/40 backdrop-blur-[2px] flex"
+          onClick={(e) => e.target === e.currentTarget && setMobileMenuOpen(false)}
+        >
+          <div className="w-[290px] max-w-[84vw] bg-white h-full flex flex-col justify-between p-4 overflow-y-auto shadow-2xl">
+            <div className="space-y-4">
+              {/* Drawer Header */}
+              <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+                <div className="flex items-center gap-2.5">
+                  <span
+                    className="av"
+                    style={{ background: hue(user.id || user.name) }}
+                  >
+                    {initials(user.name)}
+                  </span>
+                  <div className="min-w-0">
+                    <b className="text-sm font-bold text-slate-900 block truncate">{user.name}</b>
+                    <small className="text-xs text-slate-500 block truncate">{roleLabel}</small>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center text-slate-700 font-bold"
+                  aria-label="Close menu"
+                >
+                  ✕
+                </button>
+              </div>
+
+              {/* Quick Actions */}
+              {showQuickGroup && (
+                <div className="grid grid-cols-2 gap-2">
+                  {hasPerm("createProject") && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMobileMenuOpen(false);
+                        handleNewProject();
+                      }}
+                      className="flex items-center justify-center gap-1.5 h-10 rounded-xl bg-[#151515] text-white text-xs font-semibold"
+                    >
+                      <Icon name="plus" size={15} /> New project
+                    </button>
+                  )}
+                  {hasPerm("addTasks") && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMobileMenuOpen(false);
+                        handleNewTask();
+                      }}
+                      className="flex items-center justify-center gap-1.5 h-10 rounded-xl border border-slate-200 bg-slate-50 text-slate-900 text-xs font-semibold"
+                    >
+                      <Icon name="task" size={15} /> New task
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {/* Navigation Links */}
+              <div className="space-y-1">
+                {navLinks.map((n) => {
+                  const iconMap = {
+                    dashboard: "grid",
+                    projects: "board",
+                    calendar: "cal",
+                    performance: "chart",
+                    export: "download",
+                    settings: "users",
+                  };
+                  return (
+                    <Link
+                      key={n.id}
+                      href={n.href}
+                      onClick={() => setMobileMenuOpen(false)}
+                      className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold transition-colors ${
+                        n.active
+                          ? "bg-[#151515] text-white"
+                          : "text-slate-700 hover:bg-slate-100"
+                      }`}
+                    >
+                      <Icon name={iconMap[n.id] || "grid"} size={18} />
+                      <span>{n.label}</span>
+                    </Link>
+                  );
+                })}
+
+                {hasTab("projects") && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      handleDelayed();
+                    }}
+                    className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-semibold text-slate-700 hover:bg-slate-100"
+                  >
+                    <span className="flex items-center gap-3">
+                      <Icon name="bell" size={18} />
+                      <span>Delayed projects</span>
+                    </span>
+                    {delayedCount > 0 && (
+                      <span className="px-2 py-0.5 rounded-full bg-rose-500 text-white text-xs font-bold">
+                        {delayedCount}
+                      </span>
+                    )}
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Footer Actions */}
+            {!isPreview && (
+              <div className="pt-3 border-t border-slate-100 space-y-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    setShowChpw(true);
+                  }}
+                  className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-slate-700 hover:bg-slate-100"
+                >
+                  <Icon name="key" size={18} />
+                  <span>Change password</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    handleLogout();
+                  }}
+                  className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-rose-600 hover:bg-rose-50"
+                >
+                  <Icon name="logout" size={18} />
+                  <span>Log out</span>
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Change Password Modal */}
       {showChpw && (

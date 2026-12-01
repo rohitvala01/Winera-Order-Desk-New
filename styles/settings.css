@@ -488,6 +488,50 @@
   }
 }
 
+@media (max-width: 767px) {
+  .ulist-bar {
+    padding: 12px 14px;
+  }
+  .ulist-search {
+    width: 100%;
+  }
+  .ulist-table thead {
+    display: none;
+  }
+  .ulist-table,
+  .ulist-table tbody,
+  .ulist-table tr,
+  .ulist-table td {
+    display: block;
+    width: 100%;
+  }
+  .ulist-table tbody tr {
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--line2);
+  }
+  .ulist-table td {
+    padding: 5px 0;
+  }
+  .u-user-cell,
+  .u-login-box,
+  .u-access-cell {
+    min-width: 0;
+  }
+  .u-actions {
+    justify-content: flex-start;
+    padding-top: 8px;
+    flex-wrap: wrap;
+  }
+  .card {
+    border-radius: 20px;
+    padding: 16px;
+  }
+  .tsec {
+    border-radius: 20px;
+    padding: 16px;
+  }
+}
+
 /* Card */
 .card {
   background: #ffffff;

@@ -716,6 +716,7 @@ export default function ExportPage() {
 
   return (
     <Shell auth={auth} requiredTab="export" currentUser={currentUser}>
+      <div className="export-page">
       {toast.visible && <Toast message={toast.message} onClose={() => setToast({ visible: false })} />}
 
       {/* Page Header */}
@@ -897,15 +898,15 @@ export default function ExportPage() {
 
             {/* Sub-section: Projects Sheet Columns */}
             {ex.sheets.projects && (
-              <>
-                <div className="sub2" style={{ display: "flex", justifyContent: "space-between", gap: "8px" }}>
+              <div className="ex-subbox">
+                <div className="sub2">
                   <span>
                     Projects sheet: columns ({EXC.filter((c) => ex.cols[c[0]]).length} of {EXC.length})
                   </span>
-                  <span>
+                  <span className="ex-pill-acts">
                     <button
                       type="button"
-                      className="linkbtn"
+                      className="ex-mini-btn"
                       onClick={() =>
                         setEx((prev) => ({
                           ...prev,
@@ -915,11 +916,10 @@ export default function ExportPage() {
                       }
                     >
                       All
-                    </button>{" "}
-                    ·{" "}
+                    </button>
                     <button
                       type="button"
-                      className="linkbtn"
+                      className="ex-mini-btn"
                       onClick={() =>
                         setEx((prev) => ({
                           ...prev,
@@ -934,7 +934,7 @@ export default function ExportPage() {
                 </div>
                 <div className="cbx-grid tight">
                   {EXC.map(([key, colLabel]) => (
-                    <label key={key} className="cbx">
+                    <label key={key} className="cbx tight-item">
                       <input
                         type="checkbox"
                         checked={!!ex.cols[key]}
@@ -950,21 +950,18 @@ export default function ExportPage() {
                     </label>
                   ))}
                 </div>
-              </>
+              </div>
             )}
 
             {/* Sub-section: Step Details Sheet */}
             {ex.sheets.steps && (
-              <>
-                <div
-                  className="sub2"
-                  style={{ display: "flex", justifyContent: "space-between", gap: "8px", marginTop: "16px" }}
-                >
+              <div className="ex-subbox">
+                <div className="sub2">
                   <span>Step details sheet: steps</span>
-                  <span>
+                  <span className="ex-pill-acts">
                     <button
                       type="button"
-                      className="linkbtn"
+                      className="ex-mini-btn"
                       onClick={() =>
                         setEx((prev) => ({
                           ...prev,
@@ -974,11 +971,10 @@ export default function ExportPage() {
                       }
                     >
                       All
-                    </button>{" "}
-                    ·{" "}
+                    </button>
                     <button
                       type="button"
-                      className="linkbtn"
+                      className="ex-mini-btn"
                       onClick={() =>
                         setEx((prev) => ({
                           ...prev,
@@ -993,7 +989,7 @@ export default function ExportPage() {
                 </div>
                 <div className="cbx-grid tight">
                   {STAGES.map((g, i) => (
-                    <label key={g.k} className="cbx">
+                    <label key={g.k} className="cbx tight-item">
                       <input
                         type="checkbox"
                         checked={!!ex.stepSel[g.k]}
@@ -1011,17 +1007,17 @@ export default function ExportPage() {
                     </label>
                   ))}
                 </div>
-                <p className="hint" style={{ marginTop: "6px" }}>
+                <p className="hint" style={{ marginTop: "8px" }}>
                   Pick up to 3 steps to get each detail (for example BL no., ETA, Bill of entry no.) in its own column.
                 </p>
-              </>
+              </div>
             )}
 
             {/* Sub-section: Tasks Sheet */}
             {ex.sheets.tasks && (
-              <>
-                <div className="sub2" style={{ marginTop: "16px" }}>
-                  Tasks sheet
+              <div className="ex-subbox">
+                <div className="sub2">
+                  <span>Tasks sheet</span>
                 </div>
                 <div className="g3">
                   <label className="f" htmlFor="ex-tStatus">
@@ -1059,7 +1055,7 @@ export default function ExportPage() {
                     />
                   </label>
                 </div>
-                <label className="chk" style={{ marginTop: "10px", display: "flex", alignItems: "center", gap: "8px" }}>
+                <label className="chk" style={{ marginTop: "12px", display: "flex", alignItems: "center", gap: "8px" }}>
                   <input
                     type="checkbox"
                     id="ex-tasksExtra"
@@ -1068,7 +1064,7 @@ export default function ExportPage() {
                   />
                   <span>Include additional tasks (not linked to a project)</span>
                 </label>
-              </>
+              </div>
             )}
           </section>
         </div>
@@ -1171,6 +1167,7 @@ export default function ExportPage() {
             </section>
           )}
         </aside>
+      </div>
       </div>
     </Shell>
   );

@@ -11,7 +11,8 @@
 
 .ph-l {
   min-width: 0;
-  flex: 1 1 560px;
+  flex: 1 1 320px;
+  max-width: 100%;
 }
 
 .eyebrow {
@@ -460,4 +461,34 @@
   margin: 0 0 18px;
   color: var(--muted);
   font-size: 14px;
+}
+
+@media (max-width: 767px) {
+  .phead {
+    gap: 14px;
+    margin-bottom: 16px;
+  }
+  .phead h1 {
+    font-size: 26px;
+  }
+  .legend {
+    border-radius: 16px;
+    padding: 8px 12px;
+    gap: 6px 14px;
+  }
+  .boardwrap {
+    margin-right: 0;
+    padding-right: 0;
+  }
+  .board {
+    grid-template-columns: repeat(var(--cols), minmax(245px, 82vw));
+    gap: 12px;
+  }
+  .searchp {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+  .selp {
+    flex: 1 1 auto;
+  }
 }

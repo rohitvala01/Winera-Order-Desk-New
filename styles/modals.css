@@ -70,27 +70,22 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--ink);outline-off
   .lrow{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr)}
   .lrow>:nth-child(4),.lrow>:nth-child(5){display:none}
 }
-@media (max-width:760px){
-  .body{grid-template-columns:1fr}
-  .rail{position:static;flex-direction:row;padding:6px 12px 0;justify-content:flex-start;overflow-x:auto;gap:2px}
-  .ri{width:72px;flex:none}
-  .main{padding:12px 16px 48px}
-  .top{padding:14px 16px 6px}
-  .tnav{order:3;width:100%;margin-left:0;overflow-x:auto}
-  .me div{display:none}
-  .phead h1{font-size:28px}
-  .stats{gap:22px}
-  .stat b{font-size:28px}
-  .banner{margin:6px 16px 0;border-radius:16px}
-  .boardwrap{margin-right:-16px;padding-right:16px}
+@media (max-width:767px){
+  .phead h1{font-size:26px}
+  .stats{gap:18px}
+  .stat b{font-size:26px}
+  .boardwrap{margin-right:0;padding-right:0}
   .lrow{grid-template-columns:1fr}
   .lrow.lh{display:none}
   .dash>*{grid-column:span 12 !important}
   .dash>.tile{grid-column:span 6 !important}
-  .me .btn{padding:0 10px}
+  .toast{bottom:78px}
 }
 @media (max-width:560px){
+  .ov{padding:12px 10px}
+  .modal{border-radius:20px}
   .g2,.g3{grid-template-columns:1fr}
+  .cbx-grid{grid-template-columns:1fr}
   .rules{grid-template-columns:1fr}
   .irow{grid-template-columns:minmax(0,1fr) 60px 40px}
   .irow .iv,.irow .ir{grid-column:1 / -1;order:2}
@@ -98,6 +93,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--ink);outline-off
   .irow.h{display:none}
   .prow{grid-template-columns:26px minmax(0,1fr) 72px}
   .prow .pd{grid-column:2 / -1;text-align:left}
-  .mh,.mb,.mf{padding-left:18px;padding-right:18px}
+  .mh,.mb,.mf{padding-left:16px;padding-right:16px}
+  .mf{border-radius:0 0 20px 20px}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}

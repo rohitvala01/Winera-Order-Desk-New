@@ -569,6 +569,30 @@ svg {
 .banner.va .btn:hover {
   background: rgba(255, 255, 255, 0.14);
 }
-@media (max-width: 768px) {
-  .banner { margin: 8px 16px 0; border-radius: 16px; }
+@media (max-width: 1140px) {
+  .top { padding: 0 16px; gap: 12px; }
+  .tnav a.pl { padding: 7px 12px; font-size: 13px; }
+  .me div { display: none; }
+}
+
+@media (max-width: 767px) {
+  .top {
+    height: 58px;
+    padding: 0 12px;
+    gap: 10px;
+  }
+  .brand { gap: 8px; }
+  .brand .bm { width: 34px; height: 34px; font-size: 15px; border-radius: 9px; }
+  .brand span { font-size: 15px; }
+  .tnav { display: none; }
+  .me {
+    margin-left: auto;
+    padding-left: 0;
+    border-left: 0;
+    gap: 8px;
+  }
+  .me .btn { display: none; }
+  .body { min-height: calc(100vh - 58px); }
+  .main { padding: 12px 12px 86px 12px; }
+  .banner { margin: 8px 12px 0; border-radius: 14px; padding: 8px 12px; font-size: 12.5px; }
 }
