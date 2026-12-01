@@ -4,6 +4,7 @@ import { useState, useEffect, useMemo, useCallback } from "react";
 import Shell from "@/components/Shell";
 import Icon from "@/components/Icon";
 import Toast from "@/components/Toast";
+import LuxuryDropdown from "@/components/LuxuryDropdown";
 import { useAuth } from "@/lib/auth";
 import { STAGES, PRODUCTS, PL, TEAMS, STATE_LABEL, NOTE_TYPES } from "@/lib/constants";
 import {
@@ -772,70 +773,58 @@ export default function ExportPage() {
             <div className="g3">
               <label className="f" htmlFor="ex-status">
                 Status
-                <select
+                <LuxuryDropdown
                   id="ex-status"
-                  className="selp wide"
                   value={ex.status}
-                  onChange={(e) => setEx((prev) => ({ ...prev, status: e.target.value, preset: "" }))}
-                >
-                  <option value="all">All projects</option>
-                  <option value="open">Open</option>
-                  <option value="od">Delayed</option>
-                  <option value="hold">On hold</option>
-                  <option value="fin">Handed over</option>
-                  <option value="can">Cancelled</option>
-                </select>
+                  onChange={(val) => setEx((prev) => ({ ...prev, status: val, preset: "" }))}
+                  options={[
+                    { value: "all", label: "All projects" },
+                    { value: "open", label: "Open" },
+                    { value: "od", label: "Delayed", dot: "#e11d48" },
+                    { value: "hold", label: "On hold", dot: "#94a3b8" },
+                    { value: "fin", label: "Handed over", dot: "#10b981" },
+                    { value: "can", label: "Cancelled" },
+                  ]}
+                />
               </label>
 
               <label className="f" htmlFor="ex-prod">
                 Product line
-                <select
+                <LuxuryDropdown
                   id="ex-prod"
-                  className="selp wide"
                   value={ex.prod}
-                  onChange={(e) => setEx((prev) => ({ ...prev, prod: e.target.value, preset: "" }))}
-                >
-                  <option value="">All product lines</option>
-                  {PRODUCTS.map((p) => (
-                    <option key={p.k} value={p.k}>
-                      {p.l}
-                    </option>
-                  ))}
-                </select>
+                  onChange={(val) => setEx((prev) => ({ ...prev, prod: val, preset: "" }))}
+                  options={[
+                    { value: "", label: "All product lines" },
+                    ...PRODUCTS.map((p) => ({ value: p.k, label: p.l })),
+                  ]}
+                />
               </label>
 
               <label className="f" htmlFor="ex-step">
                 Current step
-                <select
+                <LuxuryDropdown
                   id="ex-step"
-                  className="selp wide"
                   value={ex.step}
-                  onChange={(e) => setEx((prev) => ({ ...prev, step: Number(e.target.value), preset: "" }))}
-                >
-                  <option value="-1">Any step</option>
-                  {STAGES.map((g, i) => (
-                    <option key={g.k} value={i}>
-                      {i + 1}. {g.s}
-                    </option>
-                  ))}
-                </select>
+                  onChange={(val) => setEx((prev) => ({ ...prev, step: Number(val), preset: "" }))}
+                  options={[
+                    { value: -1, label: "Any step" },
+                    ...STAGES.map((g, i) => ({ value: i, label: `${i + 1}. ${g.s}`, sub: g.team })),
+                  ]}
+                />
               </label>
 
               <label className="f" htmlFor="ex-member">
                 Team member
-                <select
+                <LuxuryDropdown
                   id="ex-member"
-                  className="selp wide"
                   value={ex.member}
-                  onChange={(e) => setEx((prev) => ({ ...prev, member: e.target.value, preset: "" }))}
-                >
-                  <option value="">Anyone</option>
-                  {activeMembersList.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.name}
-                    </option>
-                  ))}
-                </select>
+                  onChange={(val) => setEx((prev) => ({ ...prev, member: val, preset: "" }))}
+                  options={[
+                    { value: "", label: "Anyone" },
+                    ...activeMembersList.map((m) => ({ value: m.id, label: m.name, sub: m.team })),
+                  ]}
+                />
               </label>
 
               <label className="f" htmlFor="ex-from">
@@ -1022,17 +1011,17 @@ export default function ExportPage() {
                 <div className="g3">
                   <label className="f" htmlFor="ex-tStatus">
                     Task status
-                    <select
+                    <LuxuryDropdown
                       id="ex-tStatus"
-                      className="selp wide"
                       value={ex.tStatus}
-                      onChange={(e) => setEx((prev) => ({ ...prev, tStatus: e.target.value, preset: "" }))}
-                    >
-                      <option value="all">All tasks</option>
-                      <option value="open">Open</option>
-                      <option value="overdue">Overdue</option>
-                      <option value="done">Done</option>
-                    </select>
+                      onChange={(val) => setEx((prev) => ({ ...prev, tStatus: val, preset: "" }))}
+                      options={[
+                        { value: "all", label: "All tasks" },
+                        { value: "open", label: "Open" },
+                        { value: "overdue", label: "Overdue", dot: "#e11d48" },
+                        { value: "done", label: "Done", dot: "#10b981" },
+                      ]}
+                    />
                   </label>
 
                   <label className="f" htmlFor="ex-tFrom">

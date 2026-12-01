@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import LuxuryDropdown from "@/components/LuxuryDropdown";
 import { STAGES } from "@/lib/constants";
 import { today, fdt, nm, num } from "@/lib/helpers";
 
@@ -96,17 +97,15 @@ export default function StageModal({
                       {fl.i ? <em className="text-slate-400 not-italic font-normal"> · internal</em> : null}
                     </span>
                     {fl.o ? (
-                      <select
+                      <LuxuryDropdown
                         value={val}
-                        onChange={(e) => setFields({ ...fields, [fl.k]: e.target.value })}
-                      >
-                        <option value="">Select</option>
-                        {fl.o.map((opt) => (
-                          <option key={opt} value={opt}>
-                            {opt}
-                          </option>
-                        ))}
-                      </select>
+                        onChange={(newVal) => setFields({ ...fields, [fl.k]: newVal })}
+                        placeholder="Select"
+                        options={[
+                          { value: "", label: "Select" },
+                          ...fl.o.map((opt) => ({ value: opt, label: opt })),
+                        ]}
+                      />
                     ) : fl.d ? (
                       <input
                         type="date"

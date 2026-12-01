@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import LuxuryDropdown from "@/components/LuxuryDropdown";
 import { today, num } from "@/lib/helpers";
 
 export function PaymentModal({ order = {}, onSave, onClose }) {
@@ -46,12 +47,16 @@ export function PaymentModal({ order = {}, onSave, onClose }) {
             <div className="g2">
               <label className="f">
                 Payment type
-                <select value={ptype} onChange={(e) => setPtype(e.target.value)}>
-                  <option value="Advance">Advance</option>
-                  <option value="Part payment">Part payment</option>
-                  <option value="Dispatch balance">Dispatch balance</option>
-                  <option value="Installation / Final">Installation / Final</option>
-                </select>
+                <LuxuryDropdown
+                  value={ptype}
+                  onChange={(val) => setPtype(val)}
+                  options={[
+                    { value: "Advance", label: "Advance" },
+                    { value: "Part payment", label: "Part payment" },
+                    { value: "Dispatch balance", label: "Dispatch balance" },
+                    { value: "Installation / Final", label: "Installation / Final" },
+                  ]}
+                />
               </label>
 
               <label className="f">
@@ -81,12 +86,16 @@ export function PaymentModal({ order = {}, onSave, onClose }) {
 
               <label className="f">
                 Payment mode
-                <select value={mode} onChange={(e) => setMode(e.target.value)}>
-                  <option value="NEFT / RTGS">NEFT / RTGS</option>
-                  <option value="Cheque">Cheque</option>
-                  <option value="UPI">UPI</option>
-                  <option value="Cash">Cash</option>
-                </select>
+                <LuxuryDropdown
+                  value={mode}
+                  onChange={(val) => setMode(val)}
+                  options={[
+                    { value: "NEFT / RTGS", label: "NEFT / RTGS" },
+                    { value: "Cheque", label: "Cheque" },
+                    { value: "UPI", label: "UPI" },
+                    { value: "Cash", label: "Cash" },
+                  ]}
+                />
               </label>
             </div>
 

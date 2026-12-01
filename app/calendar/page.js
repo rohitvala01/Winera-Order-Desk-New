@@ -7,6 +7,7 @@ import Shell from "@/components/Shell";
 import Icon from "@/components/Icon";
 import TaskModal from "@/components/modals/TaskModal";
 import Toast from "@/components/Toast";
+import LuxuryDropdown from "@/components/LuxuryDropdown";
 import { useAuth } from "@/lib/auth";
 import {
   MONTHS,
@@ -469,20 +470,21 @@ function CalendarPageContent() {
                 </div>
 
                 {/* Filter by Project Select */}
-                <select
-                  className="selp"
-                  aria-label="Filter by project"
+                <LuxuryDropdown
+                  variant="pill"
+                  ariaLabel="Filter by project"
                   value={projFilter}
-                  onChange={(e) => setProjFilter(e.target.value)}
-                >
-                  <option value="">All projects</option>
-                  <option value="_none">Additional tasks only</option>
-                  {projectOptions.map((o) => (
-                    <option key={o.id || o.orderId} value={o.id || o.orderId}>
-                      {o.orderNo} · {(o.client && o.client.name) || "Project"}
-                    </option>
-                  ))}
-                </select>
+                  onChange={(val) => setProjFilter(val)}
+                  searchable={true}
+                  options={[
+                    { value: "", label: "All projects" },
+                    { value: "_none", label: "Additional tasks only" },
+                    ...projectOptions.map((o) => ({
+                      value: o.id || o.orderId,
+                      label: `${o.orderNo} · ${(o.client && o.client.name) || "Project"}`,
+                    })),
+                  ]}
+                />
 
                 {/* Step due dates toggle */}
                 <button

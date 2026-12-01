@@ -8,6 +8,7 @@ import "@/styles/performance.css";
 import "@/styles/export.css";
 import "@/styles/settings.css";
 import "@/styles/login.css";
+import "@/styles/dropdown.css";
 
 export const metadata = {
   title: "Winera Order Desk",

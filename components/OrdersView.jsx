@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import Icon from "./Icon";
+import LuxuryDropdown from "./LuxuryDropdown";
 import {
   STAGES,
   N,
@@ -213,22 +214,23 @@ export default function OrdersView({
 
             {/* Step Filter (in list view) */}
             {vmode === "list" && (
-              <select
+              <LuxuryDropdown
                 id="fstep"
-                className="selp"
+                variant="pill"
+                ariaLabel="Filter by step"
                 value={stageFilter}
-                onChange={(e) =>
-                  setStageFilter ? setStageFilter(Number(e.target.value)) : null
+                onChange={(val) =>
+                  setStageFilter ? setStageFilter(Number(val)) : null
                 }
-                aria-label="Filter by step"
-              >
-                <option value="-1">Any step</option>
-                {STAGES.map((g, i) => (
-                  <option key={g.k} value={i}>
-                    Step {i + 1}: {g.s}
-                  </option>
-                ))}
-              </select>
+                options={[
+                  { value: -1, label: "Any step" },
+                  ...STAGES.map((g, i) => ({
+                    value: i,
+                    label: `Step ${i + 1}: ${g.s}`,
+                    sub: g.team,
+                  })),
+                ]}
+              />
             )}
 
             {/* New Project Button */}

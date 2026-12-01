@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Icon from "@/components/Icon";
+import LuxuryDropdown from "@/components/LuxuryDropdown";
 import { STAGES, TEAMS } from "@/lib/constants";
 import "@/styles/modals.css";
 
@@ -312,32 +313,28 @@ export default function MemberModal({ member, onSave, onDelete, onClose }) {
             <div className="g2">
               <label className="f">
                 Role
-                <select
+                <LuxuryDropdown
                   disabled={isMain}
                   value={role}
-                  onChange={(e) => handleRoleChange(e.target.value)}
-                >
-                  {Object.entries(ROLES).map(([k, r]) => (
-                    <option key={k} value={k}>
-                      {r.l}
-                    </option>
-                  ))}
-                </select>
+                  onChange={(val) => handleRoleChange(val)}
+                  options={Object.entries(ROLES).map(([k, r]) => ({
+                    value: k,
+                    label: r.l,
+                    sub: r.team || undefined,
+                  }))}
+                />
               </label>
 
               <label className="f">
                 Department
-                <select
+                <LuxuryDropdown
                   value={team}
-                  onChange={(e) => setTeam(e.target.value)}
-                >
-                  <option value="">None</option>
-                  {TEAMS.map((t) => (
-                    <option key={t} value={t}>
-                      {t}
-                    </option>
-                  ))}
-                </select>
+                  onChange={(val) => setTeam(val)}
+                  options={[
+                    { value: "", label: "None" },
+                    ...TEAMS.map((t) => ({ value: t, label: t })),
+                  ]}
+                />
               </label>
             </div>
 

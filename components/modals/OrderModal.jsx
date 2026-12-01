@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useMemo } from "react";
+import LuxuryDropdown from "@/components/LuxuryDropdown";
 import { PRODUCTS, STAGES } from "@/lib/constants";
 import {
   today,
@@ -500,16 +501,16 @@ export default function OrderModal({
 
               <label className="flex flex-col gap-1.5 text-[12.5px] font-bold text-[#6f6e69]">
                 <span>Project status</span>
-                <select
+                <LuxuryDropdown
                   id="of-status"
                   value={status}
-                  onChange={(e) => setStatus(e.target.value)}
-                  className="bg-[#f4f3ef] border border-transparent rounded-[12px] px-3 py-2.5 text-[13.5px] text-[#151515] font-medium focus:bg-white focus:outline-none focus:border-[#151515] transition-all"
-                >
-                  <option value="active">Active</option>
-                  <option value="hold">On hold</option>
-                  <option value="cancelled">Cancelled</option>
-                </select>
+                  onChange={(val) => setStatus(val)}
+                  options={[
+                    { value: "active", label: "Active", dot: "#10b981" },
+                    { value: "hold", label: "On hold", dot: "#94a3b8" },
+                    { value: "cancelled", label: "Cancelled", dot: "#e11d48" },
+                  ]}
+                />
               </label>
             </div>
 

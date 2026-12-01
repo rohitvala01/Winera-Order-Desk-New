@@ -1,0 +1,235 @@
+/* --- Luxury Custom Dropdown Component --- */
+
+.lux-dd-wrap {
+  position: relative;
+  display: inline-block;
+  width: 100%;
+  min-width: 0;
+}
+
+.lux-dd-wrap.is-pill {
+  width: auto;
+}
+
+.lux-dd-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+  user-select: none;
+  transition: all 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+  outline: none;
+}
+
+/* Variant: Form / Modal Field */
+.lux-dd-trigger.field {
+  height: 40px;
+  padding: 0 13px;
+  border-radius: 12px;
+  background: #f4f3ef;
+  border: 1.5px solid transparent;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: #151515;
+}
+
+.lux-dd-trigger.field:hover:not(:disabled) {
+  background: #eeece6;
+}
+
+.lux-dd-trigger.field.is-open,
+.lux-dd-trigger.field:focus-visible {
+  background: #ffffff;
+  border-color: #151515;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.08);
+}
+
+/* Variant: Filter Pill */
+.lux-dd-trigger.pill {
+  height: 38px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 1px solid #dedcd4;
+  font-size: 13px;
+  font-weight: 600;
+  color: #151515;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+  min-width: 145px;
+}
+
+.lux-dd-trigger.pill:hover:not(:disabled) {
+  border-color: #151515;
+  background: #faf9f6;
+}
+
+.lux-dd-trigger.pill.is-open,
+.lux-dd-trigger.pill:focus-visible {
+  border-color: #151515;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.1);
+}
+
+.lux-dd-trigger:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.lux-dd-val {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.lux-dd-val.is-placeholder {
+  color: #6f6e69;
+}
+
+.lux-dd-chev {
+  flex: none;
+  color: #6f6e69;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), color 0.15s ease;
+}
+
+.lux-dd-trigger.is-open .lux-dd-chev {
+  transform: rotate(180deg);
+  color: #151515;
+}
+
+/* Floating Luxury Popover Menu */
+.lux-dd-menu {
+  position: fixed;
+  z-index: 9999;
+  background: rgba(255, 255, 255, 0.98);
+  backdrop-filter: blur(14px);
+  border: 1px solid #e5e4de;
+  border-radius: 16px;
+  box-shadow: 0 22px 52px rgba(15, 23, 42, 0.16), 0 4px 14px rgba(0, 0, 0, 0.06);
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  animation: luxDdIn 0.14s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes luxDdIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.lux-dd-search-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+  height: 34px;
+  border-radius: 10px;
+  background: #f4f3ef;
+  border: 1px solid transparent;
+  margin-bottom: 2px;
+  color: #6f6e69;
+}
+
+.lux-dd-search-box:focus-within {
+  background: #ffffff;
+  border-color: #151515;
+  color: #151515;
+}
+
+.lux-dd-search-box input {
+  border: 0 !important;
+  background: transparent !important;
+  padding: 0 !important;
+  height: auto !important;
+  outline: none !important;
+  box-shadow: none !important;
+  font-size: 12.5px;
+  color: #151515;
+  width: 100%;
+}
+
+.lux-dd-list {
+  max-height: 256px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-right: 1px;
+}
+
+.lux-dd-opt {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 11px;
+  border-radius: 10px;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  font-size: 13px;
+  font-weight: 500;
+  color: #151515;
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+.lux-dd-opt:hover,
+.lux-dd-opt.is-hi {
+  background: #f4f3ef;
+}
+
+.lux-dd-opt.is-sel {
+  background: #151515;
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.lux-dd-opt-main {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+
+.lux-dd-opt-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lux-dd-opt-sub {
+  display: block;
+  font-size: 11px;
+  opacity: 0.65;
+  font-weight: 500;
+}
+
+.lux-dd-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+}
+
+.lux-dd-empty {
+  padding: 16px 10px;
+  text-align: center;
+  font-size: 12.5px;
+  color: #6f6e69;
+}

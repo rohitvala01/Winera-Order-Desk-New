@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import LuxuryDropdown from "@/components/LuxuryDropdown";
 import { STAGES } from "@/lib/constants";
 import { today, hue, initials } from "@/lib/helpers";
 
@@ -117,35 +118,35 @@ export default function TaskModal({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <label className="flex flex-col gap-1.5 text-[12.5px] font-bold text-[#6f6e69]">
                 <span>Project</span>
-                <select
-                  className="bg-[#f4f3ef] border border-transparent rounded-[12px] px-3 py-2.5 text-[13.5px] text-[#151515] font-medium focus:bg-white focus:outline-none focus:border-[#151515] transition-all"
+                <LuxuryDropdown
                   value={projectId}
-                  onChange={(e) => setProjectId(e.target.value)}
-                >
-                  <option value="">No project (additional task)</option>
-                  {projects.map((p) => (
-                    <option key={p.id || p.orderId} value={p.id || p.orderId}>
-                      {p.orderNo} · {p.client?.name || "Unnamed"}
-                    </option>
-                  ))}
-                </select>
+                  onChange={(val) => setProjectId(val)}
+                  searchable={true}
+                  options={[
+                    { value: "", label: "No project (additional task)" },
+                    ...projects.map((p) => ({
+                      value: p.id || p.orderId,
+                      label: `${p.orderNo} · ${p.client?.name || "Unnamed"}`,
+                    })),
+                  ]}
+                />
               </label>
 
               <label className="flex flex-col gap-1.5 text-[12.5px] font-bold text-[#6f6e69]">
                 <span>Project step</span>
-                <select
-                  className="bg-[#f4f3ef] border border-transparent rounded-[12px] px-3 py-2.5 text-[13.5px] text-[#151515] font-medium focus:bg-white focus:outline-none focus:border-[#151515] transition-all disabled:opacity-50"
+                <LuxuryDropdown
                   value={stepKey}
-                  onChange={(e) => setStepKey(e.target.value)}
+                  onChange={(val) => setStepKey(val)}
                   disabled={!projectId}
-                >
-                  <option value="">No specific step</option>
-                  {STAGES.map((s, idx) => (
-                    <option key={s.k} value={s.k}>
-                      Step {idx + 1}: {s.s}
-                    </option>
-                  ))}
-                </select>
+                  options={[
+                    { value: "", label: "No specific step" },
+                    ...STAGES.map((s, idx) => ({
+                      value: s.k,
+                      label: `Step ${idx + 1}: ${s.s}`,
+                      sub: s.team,
+                    })),
+                  ]}
+                />
               </label>
             </div>
 
