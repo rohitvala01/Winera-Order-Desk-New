@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
+import { getFirstAllowedRoute } from "@/lib/auth";
 
 export default function Home() {
   const router = useRouter();
@@ -12,7 +13,7 @@ export default function Home() {
       if (stored) {
         const u = JSON.parse(stored);
         if (u && (u.id || u.memberId)) {
-          router.replace("/dashboard");
+          router.replace(getFirstAllowedRoute(u));
           return;
         }
       }

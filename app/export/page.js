@@ -4,6 +4,7 @@ import { useState, useEffect, useMemo, useCallback } from "react";
 import Shell from "@/components/Shell";
 import Icon from "@/components/Icon";
 import Toast from "@/components/Toast";
+import { useAuth } from "@/lib/auth";
 import { STAGES, PRODUCTS, PL, TEAMS, STATE_LABEL, NOTE_TYPES } from "@/lib/constants";
 import {
   cur,
@@ -145,6 +146,7 @@ function exDefaults() {
 }
 
 export default function ExportPage() {
+  const auth = useAuth();
   const [loading, setLoading] = useState(true);
   const [orders, setOrders] = useState([]);
   const [tasks, setTasks] = useState([]);
@@ -154,8 +156,8 @@ export default function ExportPage() {
   const [downloading, setDownloading] = useState(false);
   const [toast, setToast] = useState({ message: "", visible: false });
 
-  const currentUser = { id: "m0", name: "You (Main admin)", role: "Main admin" };
-  const isAdmin = true;
+  const currentUser = auth.user || { id: "m0", name: "You (Main admin)", role: "Main admin" };
+  const isAdmin = auth.isAdmin;
 
   const showToast = (message) => {
     setToast({ message, visible: true });
@@ -265,10 +267,26 @@ export default function ExportPage() {
     setEx(exDefaults());
   };
 
+  const ordersMap = useMemo(() => {
+    const m = {};
+    orders.forEach((o) => {
+      m[o.id || o.orderId] = o;
+    });
+    return m;
+  }, [orders]);
+
+  const visibleOrders = useMemo(() => {
+    return auth.authReady ? orders.filter((o) => auth.orderVisible(o)) : [];
+  }, [orders, auth.authReady, auth.user]);
+
+  const visibleTasks = useMemo(() => {
+    return auth.authReady ? tasks.filter((t) => auth.taskVisible(t, ordersMap)) : [];
+  }, [tasks, ordersMap, auth.authReady, auth.user]);
+
   // Filter orders matching form controls
   const filteredOrders = useMemo(() => {
     const q = (ex.q || "").trim().toLowerCase();
-    return orders
+    return visibleOrders
       .map((o) => ({
         id: o.id || o.orderId,
         o,
@@ -317,14 +335,14 @@ export default function ExportPage() {
         return true;
       })
       .sort((a, b) => String(a.o.orderNo || "").localeCompare(String(b.o.orderNo || "")));
-  }, [orders, config, ex.status, ex.prod, ex.step, ex.member, ex.from, ex.to, ex.q]);
+  }, [visibleOrders, config, ex.status, ex.prod, ex.step, ex.member, ex.from, ex.to, ex.q]);
 
   const orderSet = useMemo(() => new Set(filteredOrders.map((x) => x.id)), [filteredOrders]);
 
   // Tasks matching filter
   const filteredTasks = useMemo(() => {
     const td = today();
-    return tasks
+    return visibleTasks
       .filter((t) => {
         if (t.projectId) {
           if (!orderSet.has(t.projectId)) return false;
@@ -339,7 +357,7 @@ export default function ExportPage() {
         return true;
       })
       .sort(taskSort);
-  }, [tasks, orderSet, ex.tasksExtra, ex.tFrom, ex.tTo, ex.tStatus]);
+  }, [visibleTasks, orderSet, ex.tasksExtra, ex.tFrom, ex.tTo, ex.tStatus]);
 
   // Build sheets data
   const builtSheets = useMemo(() => {
@@ -697,7 +715,7 @@ export default function ExportPage() {
   const previewSheet = builtSheets[0];
 
   return (
-    <Shell currentUser={currentUser}>
+    <Shell auth={auth} requiredTab="export" currentUser={currentUser}>
       {toast.visible && <Toast message={toast.message} onClose={() => setToast({ visible: false })} />}
 
       {/* Page Header */}

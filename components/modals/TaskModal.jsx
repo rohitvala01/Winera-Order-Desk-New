@@ -9,6 +9,7 @@ export default function TaskModal({
   projects = [],
   members = {},
   defaultProjectId = "",
+  readOnly = false,
   onSave,
   onDelete,
   onClose,
@@ -206,7 +207,7 @@ export default function TaskModal({
 
           {/* Footer */}
           <div className="flex justify-end items-center gap-2.5 p-[14px_26px] border-t border-[#ebe9e0] sticky bottom-0 bg-white rounded-b-[26px]">
-            {!isNew && onDelete && (
+            {!readOnly && !isNew && onDelete && (
               <button
                 type="button"
                 className="px-4 py-2 rounded-full text-[13px] font-semibold text-[#e0453f] hover:bg-[#ffeef2] transition-colors mr-auto"
@@ -224,14 +225,16 @@ export default function TaskModal({
               className="px-5 py-2.5 rounded-full border border-[#e5e4de] bg-white text-[13.5px] font-semibold text-[#151515] hover:bg-[#f4f3ef] transition-colors"
               onClick={onClose}
             >
-              Cancel
+              {readOnly ? "Close" : "Cancel"}
             </button>
-            <button
-              type="submit"
-              className="px-5 py-2.5 rounded-full bg-[#151515] text-white text-[13.5px] font-semibold hover:bg-black transition-colors"
-            >
-              {isNew ? "Add task" : "Save changes"}
-            </button>
+            {!readOnly && (
+              <button
+                type="submit"
+                className="px-5 py-2.5 rounded-full bg-[#151515] text-white text-[13.5px] font-semibold hover:bg-black transition-colors"
+              >
+                {isNew ? "Add task" : "Save changes"}
+              </button>
+            )}
           </div>
         </form>
       </div>

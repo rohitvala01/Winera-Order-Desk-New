@@ -6,11 +6,13 @@ import Shell from "@/components/Shell";
 import OrdersView from "@/components/OrdersView";
 import OrderModal from "@/components/modals/OrderModal";
 import Toast from "@/components/Toast";
+import { useAuth } from "@/lib/auth";
 import { stateOf } from "@/lib/helpers";
 
 function OrdersPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const auth = useAuth();
   const [loading, setLoading] = useState(true);
   const [orders, setOrders] = useState([]);
   const [tasks, setTasks] = useState([]);
@@ -27,7 +29,7 @@ function OrdersPageContent() {
     setTimeout(() => setToast({ message: "", visible: false }), 4000);
   };
 
-  const currentUser = { id: "m0", name: "You (Main admin)", role: "Main admin" };
+  const currentUser = auth.user || { id: "m0", name: "You (Main admin)", role: "Main admin" };
 
   const loadData = useCallback(async () => {
     try {
@@ -60,10 +62,10 @@ function OrdersPageContent() {
     if (stageParam !== null && stageParam !== undefined && stageParam !== "") {
       setStageFilter(Number(stageParam));
     }
-    if (searchParams.get("new") === "1") {
+    if (searchParams.get("new") === "1" && auth.authReady && auth.can("createProject") && !auth.isPreview) {
       setOrderModal(true);
     }
-  }, [searchParams]);
+  }, [searchParams, auth.authReady, auth.user?.id]);
 
   const handleDelayedClick = () => {
     setActiveTab((prev) => (prev === "od" ? "open" : "od"));
@@ -71,12 +73,40 @@ function OrdersPageContent() {
     setSearchQuery("");
   };
 
+  const openOrderModal = () => {
+    if (!auth.can("createProject")) {
+      showToast("You don't have permission to create projects.");
+      return;
+    }
+    if (auth.isPreview) {
+      showToast("This is a preview of what they can do. Exit preview to make changes.");
+      return;
+    }
+    setOrderModal(true);
+  };
+
   const handleCreateOrder = async (orderData) => {
+    if (!auth.can("createProject")) {
+      showToast("You don't have permission to create projects.");
+      return;
+    }
+    if (auth.isPreview) {
+      showToast("This is a preview of what they can do. Exit preview to make changes.");
+      return;
+    }
     try {
+      const uid = currentUser.id || currentUser.memberId;
+      const teamSet = new Set(orderData.team || []);
+      if (uid) teamSet.add(uid);
+
       const res = await fetch("/api/orders", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(orderData),
+        body: JSON.stringify({
+          ...orderData,
+          team: Array.from(teamSet),
+          userId: uid,
+        }),
       });
       const result = await res.json();
       if (result.success || result.orderId || result.id) {
@@ -91,39 +121,52 @@ function OrdersPageContent() {
     }
   };
 
-  const delayedCount = orders.filter((o) => stateOf(o) === "od").length;
+  const ordersMap = {};
+  orders.forEach((o) => {
+    ordersMap[o.id || o.orderId] = o;
+  });
+  const visibleOrders = auth.authReady ? orders.filter((o) => auth.orderVisible(o)) : [];
+  const visibleTasks = auth.authReady ? tasks.filter((t) => auth.taskVisible(t, ordersMap)) : [];
+  const delayedCount = visibleOrders.filter((o) => stateOf(o) === "od").length;
 
   if (loading) {
     return (
-      <div className="gate">
-        <h1>Loading projects…</h1>
-        <p>Connecting to database.</p>
-      </div>
+      <Shell auth={auth} requiredTab="projects" currentUser={currentUser}>
+        <div className="gate">
+          <h1>Loading projects…</h1>
+          <p>Connecting to database.</p>
+        </div>
+      </Shell>
     );
   }
 
   return (
     <>
       <Shell
+        auth={auth}
+        requiredTab="projects"
         searchQuery={searchQuery}
         setSearchQuery={setSearchQuery}
         delayedCount={delayedCount}
         onDelayedClick={handleDelayedClick}
-        onNewProject={() => setOrderModal(true)}
+        onNewProject={openOrderModal}
         currentUser={currentUser}
       >
         <OrdersView
-          orders={orders}
-          tasks={tasks}
+          orders={visibleOrders}
+          tasks={visibleTasks}
           members={members}
           config={config}
           searchQuery={searchQuery}
+          setSearchQuery={setSearchQuery}
           stageFilter={stageFilter}
           setStageFilter={setStageFilter}
           activeTab={activeTab}
           setActiveTab={setActiveTab}
+          canCreate={auth.can("createProject")}
+          allProjects={auth.can("allProjects")}
           onSelectOrder={(id) => router.push(`/projects/${id}`)}
-          onNewOrder={() => setOrderModal(true)}
+          onNewOrder={openOrderModal}
         />
       </Shell>
 
@@ -132,6 +175,7 @@ function OrdersPageContent() {
           orders={orders}
           members={members}
           config={config}
+          currentUser={currentUser}
           onSave={handleCreateOrder}
           onClose={() => setOrderModal(false)}
         />

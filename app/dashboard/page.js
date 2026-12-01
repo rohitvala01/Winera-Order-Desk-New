@@ -8,6 +8,7 @@ import Icon from "@/components/Icon";
 import OrderModal from "@/components/modals/OrderModal";
 import TaskModal from "@/components/modals/TaskModal";
 import Toast from "@/components/Toast";
+import { useAuth } from "@/lib/auth";
 import { STAGES, TEAMS, DOW_FULL, MONTHS, PRODUCTS } from "@/lib/constants";
 import {
   cur,
@@ -44,21 +45,12 @@ export default function DashboardPage() {
     setTimeout(() => setToast({ message: "", visible: false }), 4000);
   };
 
-  const [currentUser, setCurrentUser] = useState({
+  const auth = useAuth();
+  const currentUser = auth.user || {
     id: "m0",
     name: "You (Main admin)",
     role: "Main admin",
-  });
-
-  useEffect(() => {
-    try {
-      const stored = localStorage.getItem("winera_user");
-      if (stored) {
-        const u = JSON.parse(stored);
-        if (u && (u.id || u.memberId)) setCurrentUser(u);
-      }
-    } catch {}
-  }, []);
+  };
 
   const loadData = useCallback(async () => {
     try {
@@ -87,7 +79,15 @@ export default function DashboardPage() {
   const wk = addDays(td, 7);
   const ym = td.slice(0, 7);
 
-  const all = orders.map((o) => ({
+  const ordersMap = {};
+  orders.forEach((o) => {
+    ordersMap[o.id || o.orderId] = o;
+  });
+
+  const visibleOrders = orders.filter((o) => auth.orderVisible(o));
+  const visibleTasks = tasks.filter((t) => auth.taskVisible(t, ordersMap));
+
+  const all = visibleOrders.map((o) => ({
     id: o.id || o.orderId,
     o,
     ci: cur(o),
@@ -124,7 +124,7 @@ export default function DashboardPage() {
   const rt = rate(pct);
 
   // Today to check
-  const checks = todayChecks(orders, tasks, config);
+  const checks = todayChecks(visibleOrders, visibleTasks, config);
 
   // Counts by step
   const countsByStep = STAGES.map(
@@ -213,9 +213,9 @@ export default function DashboardPage() {
   const maxProductVal = Math.max(1, ...productLines.map((r) => r.v));
 
   // My tasks
-  const currentUserId = currentUser.id || "m0";
-  const tasksTodayCount = tasks.filter((t) => t.date === td && !t.done).length;
-  const myTasks = tasks
+  const currentUserId = currentUser.id || currentUser.memberId || "m0";
+  const tasksTodayCount = visibleTasks.filter((t) => t.date === td && !t.done).length;
+  const myTasks = visibleTasks
     .filter(
       (t) =>
         !t.done &&
@@ -226,11 +226,19 @@ export default function DashboardPage() {
 
   // Create Project
   const handleCreateOrder = async (orderData) => {
+    if (!auth.can("createProject")) {
+      showToast("You don't have permission to create projects.");
+      return;
+    }
+    if (auth.isPreview) {
+      showToast("This is a preview of what they can do. Exit preview to make changes.");
+      return;
+    }
     try {
       const res = await fetch("/api/orders", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(orderData),
+        body: JSON.stringify({ ...orderData, userId: currentUserId }),
       });
       const result = await res.json();
       if (result.success || result.orderId || result.id) {
@@ -247,11 +255,19 @@ export default function DashboardPage() {
 
   // Create Task
   const handleSaveTask = async (taskData) => {
+    if (!auth.can("addTasks")) {
+      showToast("You don't have permission to add tasks.");
+      return;
+    }
+    if (auth.isPreview) {
+      showToast("This is a preview of what they can do. Exit preview to make changes.");
+      return;
+    }
     try {
       const res = await fetch("/api/tasks", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(taskData),
+        body: JSON.stringify({ ...taskData, createdBy: currentUserId }),
       });
       const data = await res.json();
       setTasks((prev) => [data, ...prev]);
@@ -265,6 +281,8 @@ export default function DashboardPage() {
   return (
     <>
       <Shell
+        auth={auth}
+        requiredTab="dashboard"
         currentUser={currentUser}
         onNewProject={() => setOrderModal(true)}
         onNewTask={() => setTaskModal(true)}
@@ -280,26 +298,44 @@ export default function DashboardPage() {
                 Dashboard
               </h1>
               <div className="flex items-center gap-2.5">
-                <Link
-                  href="/projects"
-                  className="inline-flex items-center gap-2 h-9 px-4 rounded-full border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 shadow-sm transition-all"
-                >
-                  <Icon name="board" size={15} /> Open pipeline
-                </Link>
-                <button
-                  type="button"
-                  onClick={() => setOrderModal(true)}
-                  className="inline-flex items-center gap-1.5 h-9 px-4 rounded-full bg-slate-900 hover:bg-slate-800 text-xs font-semibold text-white shadow-sm transition-all"
-                >
-                  <Icon name="plus" size={15} /> New project
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setTaskModal(true)}
-                  className="inline-flex items-center gap-2 h-9 px-4 rounded-full border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 shadow-sm transition-all"
-                >
-                  <Icon name="task" size={15} /> Add task
-                </button>
+                {auth.tabOk("projects") && (
+                  <Link
+                    href="/projects"
+                    className="inline-flex items-center gap-2 h-9 px-4 rounded-full border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 shadow-sm transition-all"
+                  >
+                    <Icon name="board" size={15} /> Open pipeline
+                  </Link>
+                )}
+                {auth.can("createProject") && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (auth.isPreview) {
+                        showToast("This is a preview of what they can do. Exit preview to make changes.");
+                        return;
+                      }
+                      setOrderModal(true);
+                    }}
+                    className="inline-flex items-center gap-1.5 h-9 px-4 rounded-full bg-slate-900 hover:bg-slate-800 text-xs font-semibold text-white shadow-sm transition-all"
+                  >
+                    <Icon name="plus" size={15} /> New project
+                  </button>
+                )}
+                {auth.can("addTasks") && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (auth.isPreview) {
+                        showToast("This is a preview of what they can do. Exit preview to make changes.");
+                        return;
+                      }
+                      setTaskModal(true);
+                    }}
+                    className="inline-flex items-center gap-2 h-9 px-4 rounded-full border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 shadow-sm transition-all"
+                  >
+                    <Icon name="task" size={15} /> Add task
+                  </button>
+                )}
               </div>
             </div>
           </div>
@@ -593,7 +629,7 @@ export default function DashboardPage() {
                                         title={members[mid]?.name || mid}
                                         className="w-5 h-5 rounded-full text-[9px] font-bold text-white flex items-center justify-center ring-1 ring-white"
                                         style={{
-                                          backgroundColor: `hsl(${hue(mid)}, 65%, 45%)`,
+                                          backgroundColor: hue(mid),
                                         }}
                                       >
                                         {initials(members[mid]?.name || mid)}
@@ -805,14 +841,22 @@ export default function DashboardPage() {
                   <h3 className="text-sm font-extrabold text-slate-900">
                     My tasks
                   </h3>
-                  <button
-                    type="button"
-                    onClick={() => setTaskModal(true)}
-                    className="w-7 h-7 rounded-full bg-slate-900 hover:bg-slate-800 text-white flex items-center justify-center transition-colors"
-                    title="Add task"
-                  >
-                    <Icon name="plus" size={14} />
-                  </button>
+                  {auth.can("addTasks") && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (auth.isPreview) {
+                          showToast("This is a preview of what they can do. Exit preview to make changes.");
+                          return;
+                        }
+                        setTaskModal(true);
+                      }}
+                      className="w-7 h-7 rounded-full bg-slate-900 hover:bg-slate-800 text-white flex items-center justify-center transition-colors"
+                      title="Add task"
+                    >
+                      <Icon name="plus" size={14} />
+                    </button>
+                  )}
                 </div>
 
                 {myTasks.length === 0 ? (
@@ -839,13 +883,18 @@ export default function DashboardPage() {
               </div>
 
               <div className="text-xs text-slate-500 pt-3 border-t border-slate-100 mt-3">
-                {tasksTodayCount} open task{tasksTodayCount === 1 ? "" : "s"} today for the team ·{" "}
-                <Link
-                  href="/calendar"
-                  className="text-slate-900 font-bold hover:underline"
-                >
-                  Calendar
-                </Link>
+                {tasksTodayCount} open task{tasksTodayCount === 1 ? "" : "s"} today for the team
+                {auth.tabOk("calendar") && (
+                  <>
+                    {" · "}
+                    <Link
+                      href="/calendar"
+                      className="text-slate-900 font-bold hover:underline"
+                    >
+                      Calendar
+                    </Link>
+                  </>
+                )}
               </div>
             </div>
           </div>
@@ -858,6 +907,7 @@ export default function DashboardPage() {
           orders={orders}
           members={members}
           config={config}
+          currentUser={currentUser}
           onSave={handleCreateOrder}
           onClose={() => setOrderModal(false)}
         />
@@ -866,7 +916,7 @@ export default function DashboardPage() {
       {/* New Task Modal */}
       {taskModal && (
         <TaskModal
-          projects={orders}
+          projects={visibleOrders}
           members={members}
           onSave={handleSaveTask}
           onClose={() => setTaskModal(false)}

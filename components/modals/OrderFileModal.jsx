@@ -13,7 +13,7 @@ import {
   fieldVal,
 } from "@/lib/helpers";
 
-export function OrderFileModal({ order, logs = [], config, onClose }) {
+export function OrderFileModal({ order, logs = [], config, canDownload = true, onClose }) {
   const [clientCopy, setClientCopy] = useState(false);
 
   if (!order) return null;
@@ -563,6 +563,11 @@ export function OrderFileModal({ order, logs = [], config, onClose }) {
 
         {/* Modal Actions */}
         <div className="flex items-center justify-end gap-2.5 pt-2">
+          {!canDownload && (
+            <span className="text-xs text-[#76746d] mr-auto">
+              Downloading order files is disabled for your account.
+            </span>
+          )}
           <button
             type="button"
             onClick={onClose}
@@ -570,13 +575,15 @@ export function OrderFileModal({ order, logs = [], config, onClose }) {
           >
             Close
           </button>
-          <button
-            type="button"
-            onClick={handleDownload}
-            className="px-6 py-2.5 rounded-full bg-[#151515] text-white text-[13.5px] font-semibold hover:bg-black transition shadow-xs"
-          >
-            Download file
-          </button>
+          {canDownload && (
+            <button
+              type="button"
+              onClick={handleDownload}
+              className="px-6 py-2.5 rounded-full bg-[#151515] text-white text-[13.5px] font-semibold hover:bg-black transition shadow-xs"
+            >
+              Download file
+            </button>
+          )}
         </div>
       </div>
     </div>

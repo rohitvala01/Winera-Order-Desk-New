@@ -7,6 +7,7 @@ import Shell from "@/components/Shell";
 import Icon from "@/components/Icon";
 import TaskModal from "@/components/modals/TaskModal";
 import Toast from "@/components/Toast";
+import { useAuth } from "@/lib/auth";
 import {
   MONTHS,
   MONTHS_FULL,
@@ -37,6 +38,7 @@ import "@/styles/calendar.css";
 
 function CalendarPageContent() {
   const searchParams = useSearchParams();
+  const auth = useAuth();
   const [loading, setLoading] = useState(true);
   const [orders, setOrders] = useState([]);
   const [tasks, setTasks] = useState([]);
@@ -65,7 +67,7 @@ function CalendarPageContent() {
     setTimeout(() => setToast({ message: "", visible: false }), 4000);
   };
 
-  const currentUser = { id: "m1", name: "A. Shah", role: "Sales" };
+  const currentUser = auth.user || { id: "m0", name: "You (Main admin)", role: "Main admin" };
 
   const loadData = useCallback(async () => {
     try {
@@ -91,11 +93,11 @@ function CalendarPageContent() {
   }, [loadData]);
 
   useEffect(() => {
-    if (searchParams.get("newTask") === "1") {
+    if (searchParams.get("newTask") === "1" && auth.authReady && auth.can("addTasks") && !auth.isPreview) {
       setEditingTask({ date: selectedDate });
       setTaskModal(true);
     }
-  }, [searchParams, selectedDate]);
+  }, [searchParams, selectedDate, auth.authReady, auth.user?.id]);
 
   // Calendar month navigation
   const prevMonth = () => {
@@ -123,11 +125,27 @@ function CalendarPageContent() {
     setSelectedDate(today());
   };
 
-  // Filtered Orders & Tasks
-  const mid = currentUser.id;
+  // Filtered Orders & Tasks based on Role/Permissions
+  const mid = currentUser.id || currentUser.memberId;
+
+  const ordersMap = useMemo(() => {
+    const m = {};
+    orders.forEach((o) => {
+      m[o.id || o.orderId] = o;
+    });
+    return m;
+  }, [orders]);
+
+  const visibleOrders = useMemo(() => {
+    return auth.authReady ? orders.filter((o) => auth.orderVisible(o)) : [];
+  }, [orders, auth.authReady, auth.user]);
+
+  const visibleTasks = useMemo(() => {
+    return auth.authReady ? tasks.filter((t) => auth.taskVisible(t, ordersMap)) : [];
+  }, [tasks, ordersMap, auth.authReady, auth.user]);
 
   const filteredTasks = useMemo(() => {
-    return tasks.filter((t) => {
+    return visibleTasks.filter((t) => {
       if (mineOnly && mid && !(t.assignees || []).includes(mid)) return false;
       if (projFilter) {
         if (projFilter === "_none") return !t.projectId;
@@ -135,13 +153,13 @@ function CalendarPageContent() {
       }
       return true;
     });
-  }, [tasks, mineOnly, mid, projFilter]);
+  }, [visibleTasks, mineOnly, mid, projFilter]);
 
   // Compute step dues
   const stepDues = useMemo(() => {
     if (!showSteps || projFilter === "_none") return [];
     const dues = [];
-    orders.forEach((o) => {
+    visibleOrders.forEach((o) => {
       const st = stateOf(o, config);
       const id = o.id || o.orderId;
       if (st === "fin" || st === "can") return;
@@ -151,13 +169,13 @@ function CalendarPageContent() {
       if (r && r.due) dues.push({ date: r.due, order: o, orderId: id, r });
     });
     return dues;
-  }, [orders, showSteps, projFilter, mineOnly, mid, config]);
+  }, [visibleOrders, showSteps, projFilter, mineOnly, mid, config]);
 
   // Compute project milestone key dates
   const milestoneKeys = useMemo(() => {
     if (!showKeys || projFilter === "_none") return [];
     const keys = [];
-    orders.forEach((o) => {
+    visibleOrders.forEach((o) => {
       const id = o.id || o.orderId;
       if (projFilter && id !== projFilter) return;
       if (mineOnly && mid && !(o.team || []).includes(mid)) return;
@@ -166,7 +184,7 @@ function CalendarPageContent() {
       });
     });
     return keys;
-  }, [orders, showKeys, projFilter, mineOnly, mid]);
+  }, [visibleOrders, showKeys, projFilter, mineOnly, mid]);
 
   // Group items by date for the calendar
   const itemsByDate = useMemo(() => {
@@ -228,11 +246,11 @@ function CalendarPageContent() {
   const wkStart = ymdOf(monday);
   const wkEnd = addDays(wkStart, 6);
 
-  const nToday = tasks.filter((t) => t.date === tdDate && !t.done).length;
-  const nWeek = tasks.filter(
+  const nToday = visibleTasks.filter((t) => t.date === tdDate && !t.done).length;
+  const nWeek = visibleTasks.filter(
     (t) => t.date >= wkStart && t.date <= wkEnd && !t.done
   ).length;
-  const nLate = tasks.filter((t) => !t.done && t.date < tdDate).length;
+  const nLate = visibleTasks.filter((t) => !t.done && t.date < tdDate).length;
 
   // Selected Day items
   const selDateObj = useMemo(() => {
@@ -255,18 +273,28 @@ function CalendarPageContent() {
 
   // "Today to check" cards calculation
   const checks = useMemo(() => {
-    return todayChecks(orders, tasks, config);
-  }, [orders, tasks, config]);
+    return todayChecks(visibleOrders, visibleTasks, config);
+  }, [visibleOrders, visibleTasks, config]);
 
   // Project select options
   const projectOptions = useMemo(() => {
-    return orders
+    return visibleOrders
       .filter((o) => o.status !== "can")
       .sort((a, b) => String(a.orderNo).localeCompare(String(b.orderNo)));
-  }, [orders]);
+  }, [visibleOrders]);
 
   // Toggle Task Status Live
   const handleToggleTask = async (taskId, nextDone) => {
+    const tObj = tasks.find((t) => (t.taskId || t.id) === taskId);
+    const allowed = auth.can("addTasks") || (tObj && mid && (tObj.assignees || []).includes(mid));
+    if (!allowed) {
+      showToast("You don't have permission to update this task.");
+      return;
+    }
+    if (auth.isPreview) {
+      showToast("This is a preview of what they can do. Exit preview to make changes.");
+      return;
+    }
     // Optimistic update
     setTasks((prev) =>
       prev.map((t) =>
@@ -304,6 +332,14 @@ function CalendarPageContent() {
 
   // Save Task (Create or Edit)
   const handleSaveTask = async (taskData) => {
+    if (!auth.can("addTasks")) {
+      showToast("You don't have permission to add or edit tasks.");
+      return;
+    }
+    if (auth.isPreview) {
+      showToast("This is a preview of what they can do. Exit preview to make changes.");
+      return;
+    }
     const isEdit = !!taskData.taskId;
     const url = isEdit ? `/api/tasks/${taskData.taskId}` : "/api/tasks";
     const method = isEdit ? "PATCH" : "POST";
@@ -312,7 +348,9 @@ function CalendarPageContent() {
       const res = await fetch(url, {
         method,
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(taskData),
+        body: JSON.stringify(
+          isEdit ? taskData : { ...taskData, createdBy: mid }
+        ),
       });
       if (!res.ok) throw new Error();
       const saved = await res.json();
@@ -338,6 +376,14 @@ function CalendarPageContent() {
 
   // Delete Task
   const handleDeleteTask = async (taskId) => {
+    if (!auth.can("addTasks")) {
+      showToast("You don't have permission to delete tasks.");
+      return;
+    }
+    if (auth.isPreview) {
+      showToast("This is a preview of what they can do. Exit preview to make changes.");
+      return;
+    }
     try {
       const res = await fetch(`/api/tasks/${taskId}`, {
         method: "DELETE",
@@ -366,14 +412,26 @@ function CalendarPageContent() {
     return s ? s.s : "";
   };
 
+  const openAddTask = (taskObj) => {
+    if (!auth.can("addTasks")) {
+      showToast("You don't have permission to add or edit tasks.");
+      return;
+    }
+    if (auth.isPreview) {
+      showToast("This is a preview of what they can do. Exit preview to make changes.");
+      return;
+    }
+    setEditingTask(taskObj);
+    setTaskModal(true);
+  };
+
   return (
     <>
       <Shell
+        auth={auth}
+        requiredTab="calendar"
         currentUser={currentUser}
-        onNewTask={() => {
-          setEditingTask({ date: selectedDate });
-          setTaskModal(true);
-        }}
+        onNewTask={() => openAddTask({ date: selectedDate })}
       >
         <div className="flex flex-col gap-5">
           {/* Calendar Header */}
@@ -485,17 +543,16 @@ function CalendarPageContent() {
                 </button>
 
                 {/* Add task button */}
-                <button
-                  type="button"
-                  className="px-4 py-2 rounded-full bg-[#151515] text-white text-[13px] font-semibold hover:bg-black transition-colors inline-flex items-center gap-1.5"
-                  onClick={() => {
-                    setEditingTask({ date: selectedDate });
-                    setTaskModal(true);
-                  }}
-                >
-                  <Icon name="plus" size={16} />
-                  <span>Add task</span>
-                </button>
+                {auth.can("addTasks") && (
+                  <button
+                    type="button"
+                    className="px-4 py-2 rounded-full bg-[#151515] text-white text-[13px] font-semibold hover:bg-black transition-colors inline-flex items-center gap-1.5"
+                    onClick={() => openAddTask({ date: selectedDate })}
+                  >
+                    <Icon name="plus" size={16} />
+                    <span>Add task</span>
+                  </button>
+                )}
               </div>
             </div>
 
@@ -702,18 +759,17 @@ function CalendarPageContent() {
                 <span>
                   {DOW_FULL[selDateObj.getDay()]}, {fds(selectedDate)}
                 </span>
-                <button
-                  type="button"
-                  className="circ sm dark"
-                  aria-label="Add task on this day"
-                  title="Add task on this day"
-                  onClick={() => {
-                    setEditingTask({ date: selectedDate });
-                    setTaskModal(true);
-                  }}
-                >
-                  <Icon name="plus" size={15} />
-                </button>
+                {auth.can("addTasks") && (
+                  <button
+                    type="button"
+                    className="circ sm dark"
+                    aria-label="Add task on this day"
+                    title="Add task on this day"
+                    onClick={() => openAddTask({ date: selectedDate })}
+                  >
+                    <Icon name="plus" size={15} />
+                  </button>
+                )}
               </h4>
 
               {/* Tasks List */}
@@ -840,9 +896,10 @@ function CalendarPageContent() {
       {taskModal && (
         <TaskModal
           task={editingTask}
-          projects={orders}
+          projects={visibleOrders}
           members={members}
           defaultProjectId={editingTask?.projectId}
+          readOnly={!auth.can("addTasks") || auth.isPreview}
           onSave={handleSaveTask}
           onDelete={handleDeleteTask}
           onClose={() => {

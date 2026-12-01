@@ -10,6 +10,7 @@ import { TncModal, CompanyModal, DefaultPlanModal } from "@/components/modals/Tn
 import Toast from "@/components/Toast";
 import { STAGES, ROLES, PRODUCTS, PL } from "@/lib/constants";
 import { initials, hue, pad, dayz, ago } from "@/lib/helpers";
+import { useAuth, getFirstAllowedRoute, saveStoredUser } from "@/lib/auth";
 import "@/styles/settings.css";
 import "@/styles/modals.css";
 
@@ -25,7 +26,9 @@ const TAB_LABELS = {
 function SettingsPageContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
+  const auth = useAuth();
   const [subTab, setSubTab] = useState("users"); // "users" | "tnc" | "timeline" | "company"
+  const [userSearch, setUserSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [config, setConfig] = useState(null);
   const [members, setMembers] = useState({});
@@ -43,7 +46,8 @@ function SettingsPageContent() {
     setTimeout(() => setToast({ message: "", visible: false }), 4000);
   };
 
-  const currentUser = { id: "m0", name: "You (Main admin)", role: "Main admin" };
+  const currentUser = auth.user || { id: "m0", name: "You (Main admin)", role: "Main admin" };
+  const isAdmin = auth.isAdmin;
 
   const loadData = useCallback(async () => {
     try {
@@ -65,17 +69,31 @@ function SettingsPageContent() {
   }, [loadData]);
 
   useEffect(() => {
+    if (auth.authReady && !isAdmin && subTab === "users") {
+      setSubTab("tnc");
+    }
+  }, [auth.authReady, isAdmin, subTab]);
+
+  useEffect(() => {
     if (typeof window !== "undefined") {
       const hash = window.location.hash;
-      if (hash === "#setup-users") setSubTab("users");
+      if (hash === "#setup-users" && isAdmin) setSubTab("users");
       else if (hash === "#setup-tnc") setSubTab("tnc");
       else if (hash === "#setup-timeline") setSubTab("timeline");
       else if (hash === "#setup-company") setSubTab("company");
     }
-  }, [searchParams]);
+  }, [searchParams, isAdmin]);
 
   // Member CRUD
   const handleSaveMember = async (memberData) => {
+    if (!isAdmin) {
+      showToast("Only admins can manage users.");
+      return;
+    }
+    if (auth.isPreview) {
+      showToast("This is a preview of what they can do. Exit preview to make changes.");
+      return;
+    }
     try {
       const isEdit = !!memberData.memberId;
       const url = isEdit ? `/api/members/${memberData.memberId}` : "/api/members";
@@ -87,11 +105,18 @@ function SettingsPageContent() {
         body: JSON.stringify(memberData),
       });
       const data = await res.json();
+      if (!res.ok) {
+        showToast(data.error || "Failed to save member.");
+        return;
+      }
 
       setMembers((prev) => ({
         ...prev,
         [data.memberId || data.id]: data,
       }));
+      if (auth.loggedInUser && (data.memberId || data.id) === auth.loggedInUser.id) {
+        saveStoredUser({ ...auth.loggedInUser, ...data, id: data.memberId || data.id });
+      }
       setMemberModal(null);
       showToast(isEdit ? "User saved." : `${memberData.name} created.`);
     } catch {
@@ -100,6 +125,11 @@ function SettingsPageContent() {
   };
 
   const handleDeleteMember = async (memberId) => {
+    if (!isAdmin) return;
+    if (auth.isPreview) {
+      showToast("This is a preview of what they can do. Exit preview to make changes.");
+      return;
+    }
     try {
       await fetch(`/api/members/${memberId}`, { method: "DELETE" });
       setMembers((prev) => {
@@ -116,6 +146,10 @@ function SettingsPageContent() {
 
   // T&C CRUD
   const handleSaveTnc = async (sectionData) => {
+    if (auth.isPreview) {
+      showToast("This is a preview of what they can do. Exit preview to make changes.");
+      return;
+    }
     const list = [...(config?.tnc || [])];
     if (tncModal?.mode === "edit" && tncModal.index != null) {
       list[tncModal.index] = sectionData;
@@ -141,6 +175,10 @@ function SettingsPageContent() {
   };
 
   const handleDeleteTnc = async (index) => {
+    if (auth.isPreview) {
+      showToast("This is a preview of what they can do. Exit preview to make changes.");
+      return;
+    }
     const list = (config?.tnc || []).filter((_, i) => i !== index);
     try {
       const res = await fetch("/api/config", {
@@ -160,6 +198,10 @@ function SettingsPageContent() {
 
   // Company Details
   const handleSaveCompany = async (companyData) => {
+    if (auth.isPreview) {
+      showToast("This is a preview of what they can do. Exit preview to make changes.");
+      return;
+    }
     try {
       const res = await fetch("/api/config", {
         method: "PUT",
@@ -179,6 +221,10 @@ function SettingsPageContent() {
 
   // Default Timeline Plan
   const handleSaveDefaultPlan = async (planDays) => {
+    if (auth.isPreview) {
+      showToast("This is a preview of what they can do. Exit preview to make changes.");
+      return;
+    }
     try {
       const res = await fetch("/api/config", {
         method: "PUT",
@@ -197,8 +243,9 @@ function SettingsPageContent() {
   };
 
   const handlePreviewAs = (member) => {
+    auth.startPreview(member);
     showToast(`Previewing as ${member.name}.`);
-    router.push("/projects");
+    router.push(getFirstAllowedRoute(member));
   };
 
   const memberList = useMemo(() => {
@@ -209,6 +256,19 @@ function SettingsPageContent() {
         String(a.name || "").localeCompare(String(b.name || ""))
     );
   }, [members]);
+
+  const filteredMemberList = useMemo(() => {
+    const q = userSearch.trim().toLowerCase();
+    if (!q) return memberList;
+    return memberList.filter((m) => {
+      const r = ROLES[m.role] || ROLES.custom;
+      const hay = [m.name, m.login, m.team, r.l || m.role, m.phone, m.email]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+      return hay.includes(q);
+    });
+  }, [memberList, userSearch]);
 
   const withLoginCount = useMemo(() => {
     return memberList.filter((m) => !!m.login).length;
@@ -223,7 +283,7 @@ function SettingsPageContent() {
   const co = config?.company || {};
 
   return (
-    <Shell currentUser={currentUser}>
+    <Shell auth={auth} requiredTab="settings" currentUser={currentUser}>
       {toast.visible && <Toast message={toast.message} onClose={() => setToast({ visible: false })} />}
 
       {/* Page Header */}
@@ -232,16 +292,18 @@ function SettingsPageContent() {
           <span className="eyebrow">Setup</span>
           <h1>Settings</h1>
           <div className="frow">
-            <button
-              type="button"
-              className={`btn ${subTab === "users" ? "on" : ""}`}
-              onClick={() => {
-                setSubTab("users");
-                if (typeof window !== "undefined") window.location.hash = "#setup-users";
-              }}
-            >
-              Users &amp; roles
-            </button>
+            {isAdmin && (
+              <button
+                type="button"
+                className={`btn ${subTab === "users" ? "on" : ""}`}
+                onClick={() => {
+                  setSubTab("users");
+                  if (typeof window !== "undefined") window.location.hash = "#setup-users";
+                }}
+              >
+                Users &amp; roles
+              </button>
+            )}
             <button
               type="button"
               className={`btn ${subTab === "tnc" ? "on" : ""}`}
@@ -275,7 +337,7 @@ function SettingsPageContent() {
 
             <span className="vr"></span>
 
-            {subTab === "users" && (
+            {subTab === "users" && isAdmin && (
               <button
                 type="button"
                 className="btn dark"
@@ -332,127 +394,211 @@ function SettingsPageContent() {
         )}
       </div>
 
-      {/* Subtab 1: Users & roles */}
-      {subTab === "users" && (
+      {/* Subtab 1: Users & roles (List View) */}
+      {subTab === "users" && isAdmin && (
         <>
-          <div className="ugrid">
-            {memberList.map((m) => {
-              const r = ROLES[m.role] || ROLES.custom;
-              const tone = m.active === false ? "grey" : r.tone || "grey";
-              const self = currentUser.id === m.id || currentUser.name.includes(m.name);
-              const userTabs = Object.keys(m.tabs || {})
-                .filter((k) => m.tabs[k])
-                .map((k) => TAB_LABELS[k] || k);
-              const permsCount = Object.values(m.perms || {}).filter(Boolean).length;
-              const signedSteps = STAGES.map((g, i) => ((m.steps || {})[g.k] ? i + 1 : 0)).filter(Boolean);
-              const stepsStr =
-                signedSteps.length === STAGES.length
-                  ? "signs all steps"
-                  : signedSteps.length
-                  ? `signs step ${signedSteps.join(", ")}`
-                  : "signs no steps";
+          <div className="ulist-card">
+            <div className="ulist-bar">
+              <label className="ulist-search">
+                <Icon name="search" size={15} />
+                <input
+                  type="search"
+                  placeholder="Search by name, login ID, role or team..."
+                  value={userSearch}
+                  onChange={(e) => setUserSearch(e.target.value)}
+                  aria-label="Search users"
+                />
+              </label>
+              <span className="hint" style={{ margin: 0 }}>
+                Showing <b>{filteredMemberList.length}</b> of {memberList.length} team member{memberList.length === 1 ? "" : "s"}
+              </span>
+            </div>
 
-              return (
-                <article
-                  key={m.id || m.memberId}
-                  className={`ucard t-${tone} ${m.active === false ? "off" : ""}`}
-                >
-                  <div className="uc-top">
-                    <span
-                      className="av"
-                      style={{
-                        background: `hsl(${hue(m.id || m.memberId || m.name)}, 65%, 45%)`,
-                        color: "#fff",
-                        width: 40,
-                        height: 40,
-                        borderRadius: "50%",
-                        display: "grid",
-                        placeItems: "center",
-                        fontWeight: 700,
-                        fontSize: 14,
-                        flexShrink: 0,
-                      }}
-                    >
-                      {initials(m.name)}
-                    </span>
-                    <div>
-                      <b>
-                        {m.name}
-                        {m.main ? " · main admin" : (m.perms || {}).admin ? " · admin" : ""}
-                        {self ? " (you)" : ""}
-                      </b>
-                      <small>
-                        {r.l || m.role}
-                        {m.team ? ` · ${m.team}` : ""}
-                        {m.active === false ? " · inactive" : ""}
-                      </small>
-                    </div>
-                  </div>
+            <div className="ulist-table-wrap">
+              <table className="ulist-table">
+                <thead>
+                  <tr>
+                    <th>User</th>
+                    <th>Role &amp; department</th>
+                    <th>Login &amp; status</th>
+                    <th>Access &amp; steps</th>
+                    <th style={{ textAlign: "right" }}>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredMemberList.length === 0 ? (
+                    <tr>
+                      <td colSpan={5} style={{ textAlign: "center", padding: "32px 20px", color: "var(--muted)" }}>
+                        No users match your search.
+                      </td>
+                    </tr>
+                  ) : (
+                    filteredMemberList.map((m) => {
+                      const r = ROLES[m.role] || ROLES.custom;
+                      const tone = m.active === false ? "grey" : r.tone || "grey";
+                      const isMain = !!m.main || m.id === "m0" || m.memberId === "m0";
+                      const self =
+                        currentUser.id === (m.id || m.memberId) ||
+                        (currentUser.name && currentUser.name.includes(m.name));
+                      const userTabs = Object.keys(m.tabs || {})
+                        .filter((k) => m.tabs[k])
+                        .map((k) => TAB_LABELS[k] || k);
+                      const permsCount = Object.values(m.perms || {}).filter(Boolean).length;
+                      const signedSteps = STAGES.map((g, i) => ((m.steps || {})[g.k] ? i + 1 : 0)).filter(Boolean);
+                      const stepsStr =
+                        signedSteps.length === STAGES.length
+                          ? "Signs all steps"
+                          : signedSteps.length
+                          ? `Signs step ${signedSteps.join(", ")}`
+                          : "No signing steps";
+                      const contact = [m.phone, m.email].filter(Boolean).join(" · ");
 
-                  {(m.phone || m.email) && (
-                    <div className="uc-line">
-                      {[m.phone, m.email].filter(Boolean).join(" · ")}
-                    </div>
+                      return (
+                        <tr
+                          key={m.id || m.memberId}
+                          className={m.active === false ? "is-off" : ""}
+                        >
+                          {/* 1. User */}
+                          <td>
+                            <div className="u-user-cell">
+                              <span
+                                className="u-avatar"
+                                style={{
+                                  background: hue(m.id || m.memberId || m.name),
+                                }}
+                              >
+                                {initials(m.name)}
+                              </span>
+                              <div>
+                                <div className="u-name-row">
+                                  <span className="u-name">{m.name}</span>
+                                  {m.main && <span className="u-badge-dark">Main admin</span>}
+                                  {!m.main && (m.perms || {}).admin && (
+                                    <span className="u-badge-dark">Admin</span>
+                                  )}
+                                  {self && <span className="u-badge-you">You</span>}
+                                </div>
+                                {contact && <div className="u-sub">{contact}</div>}
+                              </div>
+                            </div>
+                          </td>
+
+                          {/* 2. Role & Department */}
+                          <td>
+                            <span className={`u-role-pill t-${tone}`}>
+                              {r.l || m.role}
+                            </span>
+                            {m.team && m.team !== (r.l || m.role) && (
+                              <div className="u-sub" style={{ paddingLeft: 4, marginTop: 4 }}>
+                                {m.team}
+                              </div>
+                            )}
+                          </td>
+
+                          {/* 3. Login & Status */}
+                          <td>
+                            <div className="u-login-box">
+                              {m.login ? (
+                                <div className="u-login-id">
+                                  <span className="ok-t">
+                                    <Icon name="key" size={13} />
+                                  </span>
+                                  <code>{m.login}</code>
+                                </div>
+                              ) : (
+                                <div className="u-login-id" style={{ color: "#b45309" }}>
+                                  <Icon name="key" size={13} />
+                                  <span>No login set</span>
+                                </div>
+                              )}
+                              <div className="u-status-pill">
+                                <span
+                                  className={`u-status-dot ${m.active === false ? "off" : "on"}`}
+                                />
+                                <span>
+                                  {m.active === false ? "Inactive" : "Active"} ·{" "}
+                                  {m.lastLogin ? `last login ${ago(m.lastLogin)}` : "not logged in yet"}
+                                </span>
+                              </div>
+                            </div>
+                          </td>
+
+                          {/* 4. Access & Steps */}
+                          <td>
+                            <div className="u-access-cell">
+                              {(m.perms || {}).admin ? (
+                                <>
+                                  <div className="u-tab-chips">
+                                    <span className="u-tab-chip all">All tabs &amp; full access</span>
+                                  </div>
+                                  <div className="u-perm-meta">All permissions · Signs all 10 steps</div>
+                                </>
+                              ) : (
+                                <>
+                                  <div className="u-tab-chips">
+                                    {userTabs.length > 0 ? (
+                                      userTabs.map((tLabel) => (
+                                        <span key={tLabel} className="u-tab-chip">
+                                          {tLabel}
+                                        </span>
+                                      ))
+                                    ) : (
+                                      <span className="u-tab-chip">No tabs</span>
+                                    )}
+                                  </div>
+                                  <div className="u-perm-meta">
+                                    {permsCount} permission{permsCount === 1 ? "" : "s"} · {stepsStr}
+                                  </div>
+                                </>
+                              )}
+                            </div>
+                          </td>
+
+                          {/* 5. Actions: Edit, View, Delete */}
+                          <td>
+                            <div className="u-actions">
+                              {(!isMain || auth.isMain) && (
+                                <button
+                                  type="button"
+                                  className="u-act-btn"
+                                  title={`Edit ${m.name}`}
+                                  onClick={() => setMemberModal({ mode: "edit", member: m })}
+                                >
+                                  <Icon name="edit" size={13} />
+                                  <span>Edit</span>
+                                </button>
+                              )}
+                              {!self && (
+                                <button
+                                  type="button"
+                                  className="u-act-btn view"
+                                  title={`Preview as ${m.name}`}
+                                  onClick={() => handlePreviewAs(m)}
+                                >
+                                  <Icon name="eye" size={14} />
+                                  <span>View</span>
+                                </button>
+                              )}
+                              {!self && !isMain && (
+                                <button
+                                  type="button"
+                                  className="u-act-btn del"
+                                  title={`Delete ${m.name}`}
+                                  onClick={() => setConfirmDelete(m)}
+                                >
+                                  <Icon name="trash" size={13} />
+                                  <span>Delete</span>
+                                </button>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })
                   )}
-
-                  <div className="uc-line">
-                    {m.login ? (
-                      <>
-                        <span className="ok-t">
-                          <Icon name="key" size={13} />
-                        </span>
-                        Login ID: <b className="mono">{m.login}</b> ·{" "}
-                        {m.lastLogin ? `last login ${ago(m.lastLogin)}` : "not logged in yet"}
-                      </>
-                    ) : (
-                      <>
-                        <span className="warn-t">
-                          <Icon name="key" size={13} />
-                        </span>
-                        No login yet: set a login ID and password
-                      </>
-                    )}
-                  </div>
-
-                  <div className="uc-line">
-                    {(m.perms || {}).admin
-                      ? "All tabs and actions"
-                      : `${userTabs.length ? userTabs.join(", ") : "No tabs"} · ${permsCount} permission${
-                          permsCount === 1 ? "" : "s"
-                        } · ${stepsStr}`}
-                  </div>
-
-                  <div className="uc-act">
-                    <button
-                      type="button"
-                      className="btn sm"
-                      onClick={() => setMemberModal({ mode: "edit", member: m })}
-                    >
-                      Edit
-                    </button>
-                    {!self && (
-                      <button
-                        type="button"
-                        className="btn sm"
-                        onClick={() => handlePreviewAs(m)}
-                      >
-                        <Icon name="eye" size={14} /> Preview as
-                      </button>
-                    )}
-                    {!self && !isMain && (
-                      <button
-                        type="button"
-                        className="btn sm btn-del"
-                        title={`Delete user ${m.name}`}
-                        onClick={() => setConfirmDelete(m)}
-                      >
-                        <Icon name="trash" size={13} /> Delete
-                      </button>
-                    )}
-                  </div>
-                </article>
-              );
-            })}
+                </tbody>
+              </table>
+            </div>
           </div>
 
           <div className="tgrid" style={{ marginTop: "18px" }}>

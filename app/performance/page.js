@@ -1,18 +1,20 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import Shell from "@/components/Shell";
 import PerfView from "@/components/PerfView";
+import { useAuth } from "@/lib/auth";
 
 export default function PerformancePage() {
   const router = useRouter();
+  const auth = useAuth();
   const [loading, setLoading] = useState(true);
   const [orders, setOrders] = useState([]);
   const [members, setMembers] = useState({});
   const [config, setConfig] = useState(null);
 
-  const currentUser = { id: "m0", name: "You (Main admin)", role: "Main admin" };
+  const currentUser = auth.user || { id: "m0", name: "You (Main admin)", role: "Main admin" };
 
   useEffect(() => {
     async function load() {
@@ -31,14 +33,20 @@ export default function PerformancePage() {
     load();
   }, []);
 
+  const visibleOrders = useMemo(() => {
+    return auth.authReady ? orders.filter((o) => auth.orderVisible(o)) : [];
+  }, [orders, auth.authReady, auth.user]);
+
   return (
-    <Shell currentUser={currentUser}>
+    <Shell auth={auth} requiredTab="performance" currentUser={currentUser}>
       <PerfView
-        orders={orders}
+        orders={visibleOrders}
         members={members}
         config={config}
         onSelectStage={(stageIdx) => {
-          router.push(`/projects?stage=${stageIdx}`);
+          if (auth.tabOk("projects")) {
+            router.push(`/projects?stage=${stageIdx}`);
+          }
         }}
       />
     </Shell>

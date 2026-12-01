@@ -4,10 +4,21 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState, useEffect } from "react";
 import Icon from "./Icon";
+import { ROLES } from "@/lib/constants";
 import { initials, hue, stateOf } from "@/lib/helpers";
+import {
+  useAuth,
+  isOrderVisible,
+  tabOk as checkTabOk,
+  canPerm,
+  isAdminUser,
+  getFirstAllowedRoute,
+} from "@/lib/auth";
 import ChpwModal from "./modals/ChpwModal";
 
 export default function Shell({
+  auth: propAuth,
+  requiredTab,
   searchQuery,
   setSearchQuery,
   onNewProject,
@@ -18,20 +29,32 @@ export default function Shell({
 }) {
   const pathname = usePathname();
   const router = useRouter();
+  const internalAuth = useAuth();
+  const auth = propAuth || internalAuth;
+
   const [delayedCount, setDelayedCount] = useState(0);
   const [showChpw, setShowChpw] = useState(false);
 
+  const user = auth.user || currentUser;
+  const isPreview = !!auth.isPreview;
+  const hasTab = (t) => (user ? checkTabOk(user, t) : false);
+  const hasPerm = (p) => (user ? canPerm(user, p) : false);
+  const admin = user ? isAdminUser(user) : false;
+  const homeRoute = user ? getFirstAllowedRoute(user) : "/dashboard";
+
   useEffect(() => {
+    if (!auth.authReady || !user) return;
     fetch("/api/orders")
       .then((r) => r.json())
       .then((d) => {
         const list = Object.values(d.orders || d || {});
-        setDelayedCount(list.filter((o) => stateOf(o) === "od").length);
+        const visible = list.filter((o) => isOrderVisible(user, o));
+        setDelayedCount(visible.filter((o) => stateOf(o) === "od").length);
       })
       .catch(() => {});
-  }, [pathname]);
+  }, [pathname, auth.authReady, user?.id, user?.perms?.allProjects]);
 
-  const navLinks = [
+  const allNavLinks = [
     { id: "dashboard", label: "Dashboard", href: "/dashboard", active: pathname === "/dashboard" },
     {
       id: "projects",
@@ -49,35 +72,10 @@ export default function Shell({
     { id: "settings", label: "Settings", href: "/settings", active: pathname === "/settings" },
   ];
 
-  const [activeUser, setActiveUser] = useState(currentUser || {
-    id: "m0",
-    name: "You (Main admin)",
-    role: "Main admin",
-  });
-
-  useEffect(() => {
-    try {
-      const stored = localStorage.getItem("winera_user");
-      if (stored) {
-        const u = JSON.parse(stored);
-        if (u && (u.id || u.memberId)) {
-          setActiveUser(u);
-        }
-      }
-    } catch {}
-  }, []);
-
-  const user = activeUser;
-
-  const handleLogout = () => {
-    try {
-      localStorage.removeItem("winera_user");
-      document.cookie = "winera_user=; path=/; max-age=0";
-    } catch {}
-    router.push("/login");
-  };
+  const navLinks = allNavLinks.filter((n) => hasTab(n.id));
 
   const handleDelayed = () => {
+    if (!hasTab("projects")) return;
     if (onDelayedClick) {
       onDelayedClick();
     } else {
@@ -86,6 +84,11 @@ export default function Shell({
   };
 
   const handleNewProject = () => {
+    if (!hasPerm("createProject")) return;
+    if (isPreview) {
+      alert("This is a preview of what they can do. Exit preview to make changes.");
+      return;
+    }
     if (onNewProject) {
       onNewProject();
     } else {
@@ -94,6 +97,11 @@ export default function Shell({
   };
 
   const handleNewTask = () => {
+    if (!hasPerm("addTasks")) return;
+    if (isPreview) {
+      alert("This is a preview of what they can do. Exit preview to make changes.");
+      return;
+    }
     if (onNewTask) {
       onNewTask();
     } else {
@@ -101,11 +109,53 @@ export default function Shell({
     }
   };
 
+  const handleExitPreview = () => {
+    if (auth.exitPreview) auth.exitPreview();
+    router.push("/settings#setup-users");
+  };
+
+  const handleLogout = () => {
+    if (auth.logout) {
+      auth.logout();
+    } else {
+      router.push("/login");
+    }
+  };
+
+  if (!auth.authReady || !user) {
+    return (
+      <div className="min-h-screen bg-[#fcfbf9] flex items-center justify-center">
+        <div className="animate-pulse flex items-center gap-2 text-slate-400 font-semibold text-sm">
+          <span className="w-6 h-6 rounded-full bg-slate-900 text-white flex items-center justify-center text-xs font-bold">
+            W
+          </span>
+          Loading workspace...
+        </div>
+      </div>
+    );
+  }
+
+  const roleLabel =
+    user.main
+      ? "Main admin"
+      : (ROLES[user.role] && ROLES[user.role].l) || user.role || "Member";
+
+  const showQuickGroup = hasPerm("createProject") || hasPerm("addTasks");
+  const showViewsGroup =
+    hasTab("dashboard") ||
+    hasTab("projects") ||
+    hasTab("calendar") ||
+    hasTab("performance") ||
+    hasTab("export") ||
+    admin;
+
+  const isDenied = requiredTab && !hasTab(requiredTab);
+
   return (
     <>
       {/* Top Header */}
       <header className="top">
-        <Link className="brand" href="/dashboard">
+        <Link className="brand" href={homeRoute}>
           <span className="bm">W</span>
           <span>
             winera
@@ -130,26 +180,40 @@ export default function Shell({
           <span
             className="av"
             style={{
-              background: `hsl(${hue(user.id || user.name)}, 65%, 45%)`,
+              background: hue(user.id || user.name),
             }}
           >
             {initials(user.name)}
           </span>
           <div>
             <b>{user.name}</b>
-            <small>{user.role}</small>
+            <small>{roleLabel}</small>
           </div>
-          <button
-            type="button"
-            className="btn sm"
-            title="Log out"
-            onClick={handleLogout}
-            style={{ marginLeft: 6 }}
-          >
-            <Icon name="logout" size={14} /> Log out
-          </button>
+          {!isPreview && (
+            <button
+              type="button"
+              className="btn sm"
+              title="Log out"
+              onClick={handleLogout}
+              style={{ marginLeft: 6 }}
+            >
+              <Icon name="logout" size={14} /> Log out
+            </button>
+          )}
         </div>
       </header>
+
+      {/* Preview As Banner */}
+      {isPreview && (
+        <div className="banner va" role="status">
+          <span>
+            Previewing as <b>{user.name}</b> ({roleLabel}): you see only what they can access.
+          </span>
+          <button type="button" className="btn sm" onClick={handleExitPreview}>
+            Exit preview
+          </button>
+        </div>
+      )}
 
       {/* Main Shell Body with Compact Perfectly-Fitted Rail */}
       <div className="body">
@@ -160,259 +224,300 @@ export default function Shell({
           {/* Top & Middle Actions Container */}
           <div className="flex flex-col items-center gap-1.5 w-full">
             {/* Quick Actions Group */}
-            <div className="flex flex-col items-center gap-1.5 w-full">
-              <button
-                type="button"
-                className="group flex flex-col items-center w-full py-0.5 text-slate-500 hover:text-slate-950 transition-colors"
-                title="Create new project"
-                onClick={handleNewProject}
-              >
-                <span className="w-[36px] h-[36px] rounded-full border border-slate-200 bg-slate-50/80 group-hover:bg-white group-hover:border-slate-300 group-hover:shadow-md group-hover:scale-105 flex items-center justify-center transition-all duration-200 text-slate-600 group-hover:text-slate-950">
-                  <Icon name="plus" size={17} />
-                </span>
-                <span className="text-[10.5px] font-semibold tracking-tight text-center mt-0.5 text-slate-500 group-hover:text-slate-950 leading-tight whitespace-nowrap">
-                  New project
-                </span>
-              </button>
+            {showQuickGroup && (
+              <>
+                <div className="flex flex-col items-center gap-1.5 w-full">
+                  {hasPerm("createProject") && (
+                    <button
+                      type="button"
+                      className="group flex flex-col items-center w-full py-0.5 text-slate-500 hover:text-slate-950 transition-colors"
+                      title="Create new project"
+                      onClick={handleNewProject}
+                    >
+                      <span className="w-[36px] h-[36px] rounded-full border border-slate-200 bg-slate-50/80 group-hover:bg-white group-hover:border-slate-300 group-hover:shadow-md group-hover:scale-105 flex items-center justify-center transition-all duration-200 text-slate-600 group-hover:text-slate-950">
+                        <Icon name="plus" size={17} />
+                      </span>
+                      <span className="text-[10.5px] font-semibold tracking-tight text-center mt-0.5 text-slate-500 group-hover:text-slate-950 leading-tight whitespace-nowrap">
+                        New project
+                      </span>
+                    </button>
+                  )}
 
-              <button
-                type="button"
-                className="group flex flex-col items-center w-full py-0.5 text-slate-500 hover:text-slate-950 transition-colors"
-                title="Create new task"
-                onClick={handleNewTask}
-              >
-                <span className="w-[36px] h-[36px] rounded-full border border-slate-200 bg-slate-50/80 group-hover:bg-white group-hover:border-slate-300 group-hover:shadow-md group-hover:scale-105 flex items-center justify-center transition-all duration-200 text-slate-600 group-hover:text-slate-950">
-                  <Icon name="task" size={17} />
-                </span>
-                <span className="text-[10.5px] font-semibold tracking-tight text-center mt-0.5 text-slate-500 group-hover:text-slate-950 leading-tight whitespace-nowrap">
-                  New task
-                </span>
-              </button>
-            </div>
+                  {hasPerm("addTasks") && (
+                    <button
+                      type="button"
+                      className="group flex flex-col items-center w-full py-0.5 text-slate-500 hover:text-slate-950 transition-colors"
+                      title="Create new task"
+                      onClick={handleNewTask}
+                    >
+                      <span className="w-[36px] h-[36px] rounded-full border border-slate-200 bg-slate-50/80 group-hover:bg-white group-hover:border-slate-300 group-hover:shadow-md group-hover:scale-105 flex items-center justify-center transition-all duration-200 text-slate-600 group-hover:text-slate-950">
+                        <Icon name="task" size={17} />
+                      </span>
+                      <span className="text-[10.5px] font-semibold tracking-tight text-center mt-0.5 text-slate-500 group-hover:text-slate-950 leading-tight whitespace-nowrap">
+                        New task
+                      </span>
+                    </button>
+                  )}
+                </div>
 
-            {/* Subtle Divider */}
-            <div className="w-8 h-[1px] bg-slate-200/90 my-0.5" />
+                {showViewsGroup && <div className="w-8 h-[1px] bg-slate-200/90 my-0.5" />}
+              </>
+            )}
 
             {/* Navigation Views Group */}
-            <div className="flex flex-col items-center gap-1.5 w-full">
-              <Link
-                className="group flex flex-col items-center w-full py-0.5 transition-colors"
-                href="/dashboard"
-                aria-current={pathname === "/dashboard" ? "page" : undefined}
-              >
-                <span
-                  className={`w-[36px] h-[36px] rounded-full border flex items-center justify-center transition-all duration-200 ${
-                    pathname === "/dashboard"
-                      ? "bg-[#151515] border-[#151515] text-white shadow-sm scale-105"
-                      : "border-slate-200 bg-slate-50/80 text-slate-600 group-hover:bg-white group-hover:border-slate-300 group-hover:shadow-md group-hover:scale-105 group-hover:text-slate-950"
-                  }`}
-                >
-                  <Icon name="grid" size={17} />
-                </span>
-                <span
-                  className={`text-[10.5px] tracking-tight text-center mt-0.5 leading-tight ${
-                    pathname === "/dashboard"
-                      ? "font-bold text-slate-950"
-                      : "font-semibold text-slate-500 group-hover:text-slate-950"
-                  }`}
-                >
-                  Dashboard
-                </span>
-              </Link>
+            {showViewsGroup && (
+              <div className="flex flex-col items-center gap-1.5 w-full">
+                {hasTab("dashboard") && (
+                  <Link
+                    className="group flex flex-col items-center w-full py-0.5 transition-colors"
+                    href="/dashboard"
+                    aria-current={pathname === "/dashboard" ? "page" : undefined}
+                  >
+                    <span
+                      className={`w-[36px] h-[36px] rounded-full border flex items-center justify-center transition-all duration-200 ${
+                        pathname === "/dashboard"
+                          ? "bg-[#151515] border-[#151515] text-white shadow-sm scale-105"
+                          : "border-slate-200 bg-slate-50/80 text-slate-600 group-hover:bg-white group-hover:border-slate-300 group-hover:shadow-md group-hover:scale-105 group-hover:text-slate-950"
+                      }`}
+                    >
+                      <Icon name="grid" size={17} />
+                    </span>
+                    <span
+                      className={`text-[10.5px] tracking-tight text-center mt-0.5 leading-tight ${
+                        pathname === "/dashboard"
+                          ? "font-bold text-slate-950"
+                          : "font-semibold text-slate-500 group-hover:text-slate-950"
+                      }`}
+                    >
+                      Dashboard
+                    </span>
+                  </Link>
+                )}
 
-              <Link
-                className="group flex flex-col items-center w-full py-0.5 transition-colors"
-                href="/projects"
-                aria-current={
-                  pathname === "/projects" ||
-                  pathname === "/orders" ||
-                  pathname.startsWith("/projects/") ||
-                  pathname.startsWith("/orders/")
-                    ? "page"
-                    : undefined
-                }
-              >
-                <span
-                  className={`w-[36px] h-[36px] rounded-full border flex items-center justify-center transition-all duration-200 ${
-                    pathname === "/projects" ||
-                    pathname === "/orders" ||
-                    pathname.startsWith("/projects/") ||
-                    pathname.startsWith("/orders/")
-                      ? "bg-[#151515] border-[#151515] text-white shadow-sm scale-105"
-                      : "border-slate-200 bg-slate-50/80 text-slate-600 group-hover:bg-white group-hover:border-slate-300 group-hover:shadow-md group-hover:scale-105 group-hover:text-slate-950"
-                  }`}
-                >
-                  <Icon name="board" size={17} />
-                </span>
-                <span
-                  className={`text-[10.5px] tracking-tight text-center mt-0.5 leading-tight ${
-                    pathname === "/projects" ||
-                    pathname === "/orders" ||
-                    pathname.startsWith("/projects/") ||
-                    pathname.startsWith("/orders/")
-                      ? "font-bold text-slate-950"
-                      : "font-semibold text-slate-500 group-hover:text-slate-950"
-                  }`}
-                >
-                  Projects
-                </span>
-              </Link>
+                {hasTab("projects") && (
+                  <Link
+                    className="group flex flex-col items-center w-full py-0.5 transition-colors"
+                    href="/projects"
+                    aria-current={
+                      pathname === "/projects" ||
+                      pathname === "/orders" ||
+                      pathname.startsWith("/projects/") ||
+                      pathname.startsWith("/orders/")
+                        ? "page"
+                        : undefined
+                    }
+                  >
+                    <span
+                      className={`w-[36px] h-[36px] rounded-full border flex items-center justify-center transition-all duration-200 ${
+                        pathname === "/projects" ||
+                        pathname === "/orders" ||
+                        pathname.startsWith("/projects/") ||
+                        pathname.startsWith("/orders/")
+                          ? "bg-[#151515] border-[#151515] text-white shadow-sm scale-105"
+                          : "border-slate-200 bg-slate-50/80 text-slate-600 group-hover:bg-white group-hover:border-slate-300 group-hover:shadow-md group-hover:scale-105 group-hover:text-slate-950"
+                      }`}
+                    >
+                      <Icon name="board" size={17} />
+                    </span>
+                    <span
+                      className={`text-[10.5px] tracking-tight text-center mt-0.5 leading-tight ${
+                        pathname === "/projects" ||
+                        pathname === "/orders" ||
+                        pathname.startsWith("/projects/") ||
+                        pathname.startsWith("/orders/")
+                          ? "font-bold text-slate-950"
+                          : "font-semibold text-slate-500 group-hover:text-slate-950"
+                      }`}
+                    >
+                      Projects
+                    </span>
+                  </Link>
+                )}
 
-              <Link
-                className="group flex flex-col items-center w-full py-0.5 transition-colors"
-                href="/calendar"
-                aria-current={pathname === "/calendar" ? "page" : undefined}
-              >
-                <span
-                  className={`w-[36px] h-[36px] rounded-full border flex items-center justify-center transition-all duration-200 ${
-                    pathname === "/calendar"
-                      ? "bg-[#151515] border-[#151515] text-white shadow-sm scale-105"
-                      : "border-slate-200 bg-slate-50/80 text-slate-600 group-hover:bg-white group-hover:border-slate-300 group-hover:shadow-md group-hover:scale-105 group-hover:text-slate-950"
-                  }`}
-                >
-                  <Icon name="cal" size={17} />
-                </span>
-                <span
-                  className={`text-[10.5px] tracking-tight text-center mt-0.5 leading-tight ${
-                    pathname === "/calendar"
-                      ? "font-bold text-slate-950"
-                      : "font-semibold text-slate-500 group-hover:text-slate-950"
-                  }`}
-                >
-                  Calendar
-                </span>
-              </Link>
+                {hasTab("calendar") && (
+                  <Link
+                    className="group flex flex-col items-center w-full py-0.5 transition-colors"
+                    href="/calendar"
+                    aria-current={pathname === "/calendar" ? "page" : undefined}
+                  >
+                    <span
+                      className={`w-[36px] h-[36px] rounded-full border flex items-center justify-center transition-all duration-200 ${
+                        pathname === "/calendar"
+                          ? "bg-[#151515] border-[#151515] text-white shadow-sm scale-105"
+                          : "border-slate-200 bg-slate-50/80 text-slate-600 group-hover:bg-white group-hover:border-slate-300 group-hover:shadow-md group-hover:scale-105 group-hover:text-slate-950"
+                      }`}
+                    >
+                      <Icon name="cal" size={17} />
+                    </span>
+                    <span
+                      className={`text-[10.5px] tracking-tight text-center mt-0.5 leading-tight ${
+                        pathname === "/calendar"
+                          ? "font-bold text-slate-950"
+                          : "font-semibold text-slate-500 group-hover:text-slate-950"
+                      }`}
+                    >
+                      Calendar
+                    </span>
+                  </Link>
+                )}
 
-              <Link
-                className="group flex flex-col items-center w-full py-0.5 transition-colors"
-                href="/performance"
-                aria-current={pathname === "/performance" ? "page" : undefined}
-              >
-                <span
-                  className={`w-[36px] h-[36px] rounded-full border flex items-center justify-center transition-all duration-200 ${
-                    pathname === "/performance"
-                      ? "bg-[#151515] border-[#151515] text-white shadow-sm scale-105"
-                      : "border-slate-200 bg-slate-50/80 text-slate-600 group-hover:bg-white group-hover:border-slate-300 group-hover:shadow-md group-hover:scale-105 group-hover:text-slate-950"
-                  }`}
-                >
-                  <Icon name="chart" size={17} />
-                </span>
-                <span
-                  className={`text-[10.5px] tracking-tight text-center mt-0.5 leading-tight ${
-                    pathname === "/performance"
-                      ? "font-bold text-slate-950"
-                      : "font-semibold text-slate-500 group-hover:text-slate-950"
-                  }`}
-                >
-                  Performance
-                </span>
-              </Link>
+                {hasTab("performance") && (
+                  <Link
+                    className="group flex flex-col items-center w-full py-0.5 transition-colors"
+                    href="/performance"
+                    aria-current={pathname === "/performance" ? "page" : undefined}
+                  >
+                    <span
+                      className={`w-[36px] h-[36px] rounded-full border flex items-center justify-center transition-all duration-200 ${
+                        pathname === "/performance"
+                          ? "bg-[#151515] border-[#151515] text-white shadow-sm scale-105"
+                          : "border-slate-200 bg-slate-50/80 text-slate-600 group-hover:bg-white group-hover:border-slate-300 group-hover:shadow-md group-hover:scale-105 group-hover:text-slate-950"
+                      }`}
+                    >
+                      <Icon name="chart" size={17} />
+                    </span>
+                    <span
+                      className={`text-[10.5px] tracking-tight text-center mt-0.5 leading-tight ${
+                        pathname === "/performance"
+                          ? "font-bold text-slate-950"
+                          : "font-semibold text-slate-500 group-hover:text-slate-950"
+                      }`}
+                    >
+                      Performance
+                    </span>
+                  </Link>
+                )}
 
-              <Link
-                className="group flex flex-col items-center w-full py-0.5 transition-colors"
-                href="/export"
-                aria-current={pathname === "/export" ? "page" : undefined}
-              >
-                <span
-                  className={`w-[36px] h-[36px] rounded-full border flex items-center justify-center transition-all duration-200 ${
-                    pathname === "/export"
-                      ? "bg-[#151515] border-[#151515] text-white shadow-sm scale-105"
-                      : "border-slate-200 bg-slate-50/80 text-slate-600 group-hover:bg-white group-hover:border-slate-300 group-hover:shadow-md group-hover:scale-105 group-hover:text-slate-950"
-                  }`}
-                >
-                  <Icon name="download" size={17} />
-                </span>
-                <span
-                  className={`text-[10.5px] tracking-tight text-center mt-0.5 leading-tight ${
-                    pathname === "/export"
-                      ? "font-bold text-slate-950"
-                      : "font-semibold text-slate-500 group-hover:text-slate-950"
-                  }`}
-                >
-                  Export
-                </span>
-              </Link>
+                {hasTab("export") && (
+                  <Link
+                    className="group flex flex-col items-center w-full py-0.5 transition-colors"
+                    href="/export"
+                    aria-current={pathname === "/export" ? "page" : undefined}
+                  >
+                    <span
+                      className={`w-[36px] h-[36px] rounded-full border flex items-center justify-center transition-all duration-200 ${
+                        pathname === "/export"
+                          ? "bg-[#151515] border-[#151515] text-white shadow-sm scale-105"
+                          : "border-slate-200 bg-slate-50/80 text-slate-600 group-hover:bg-white group-hover:border-slate-300 group-hover:shadow-md group-hover:scale-105 group-hover:text-slate-950"
+                      }`}
+                    >
+                      <Icon name="download" size={17} />
+                    </span>
+                    <span
+                      className={`text-[10.5px] tracking-tight text-center mt-0.5 leading-tight ${
+                        pathname === "/export"
+                          ? "font-bold text-slate-950"
+                          : "font-semibold text-slate-500 group-hover:text-slate-950"
+                      }`}
+                    >
+                      Export
+                    </span>
+                  </Link>
+                )}
 
-              <Link
-                className="group flex flex-col items-center w-full py-0.5 transition-colors"
-                href="/settings#setup-users"
-                aria-current={pathname === "/settings" ? "page" : undefined}
-              >
-                <span
-                  className={`w-[36px] h-[36px] rounded-full border flex items-center justify-center transition-all duration-200 ${
-                    pathname === "/settings"
-                      ? "bg-[#151515] border-[#151515] text-white shadow-sm scale-105"
-                      : "border-slate-200 bg-slate-50/80 text-slate-600 group-hover:bg-white group-hover:border-slate-300 group-hover:shadow-md group-hover:scale-105 group-hover:text-slate-950"
-                  }`}
-                >
-                  <Icon name="users" size={17} />
-                </span>
-                <span
-                  className={`text-[10.5px] tracking-tight text-center mt-0.5 leading-tight ${
-                    pathname === "/settings"
-                      ? "font-bold text-slate-950"
-                      : "font-semibold text-slate-500 group-hover:text-slate-950"
-                  }`}
-                >
-                  Users
-                </span>
-              </Link>
-            </div>
+                {admin && (
+                  <Link
+                    className="group flex flex-col items-center w-full py-0.5 transition-colors"
+                    href="/settings#setup-users"
+                    aria-current={pathname === "/settings" ? "page" : undefined}
+                  >
+                    <span
+                      className={`w-[36px] h-[36px] rounded-full border flex items-center justify-center transition-all duration-200 ${
+                        pathname === "/settings"
+                          ? "bg-[#151515] border-[#151515] text-white shadow-sm scale-105"
+                          : "border-slate-200 bg-slate-50/80 text-slate-600 group-hover:bg-white group-hover:border-slate-300 group-hover:shadow-md group-hover:scale-105 group-hover:text-slate-950"
+                      }`}
+                    >
+                      <Icon name="users" size={17} />
+                    </span>
+                    <span
+                      className={`text-[10.5px] tracking-tight text-center mt-0.5 leading-tight ${
+                        pathname === "/settings"
+                          ? "font-bold text-slate-950"
+                          : "font-semibold text-slate-500 group-hover:text-slate-950"
+                      }`}
+                    >
+                      Users
+                    </span>
+                  </Link>
+                )}
+              </div>
+            )}
           </div>
 
           {/* Bottom Group: Delayed Notice, Password, Log out */}
           <div className="flex flex-col items-center w-full pt-1 gap-1">
             <div className="w-8 h-[1px] bg-slate-200/90 mb-0.5" />
-            <button
-              type="button"
-              className="group flex flex-col items-center w-full py-0.5 transition-colors"
-              title={`${delayedCount} delayed projects`}
-              onClick={handleDelayed}
-            >
-              <span className="relative w-[36px] h-[36px] rounded-full border border-slate-200 bg-slate-50/80 text-slate-600 group-hover:bg-white group-hover:border-slate-300 group-hover:shadow-md group-hover:scale-105 group-hover:text-slate-950 flex items-center justify-center transition-all duration-200">
-                <Icon name="bell" size={17} />
-                {delayedCount > 0 && (
-                  <span className="absolute -top-1 -right-1 min-w-[16px] h-[16px] px-1 rounded-full bg-rose-500 text-white text-[9px] font-extrabold flex items-center justify-center border-2 border-white shadow-sm animate-pulse">
-                    {delayedCount}
+            {hasTab("projects") && (
+              <button
+                type="button"
+                className="group flex flex-col items-center w-full py-0.5 transition-colors"
+                title={`${delayedCount} delayed projects`}
+                onClick={handleDelayed}
+              >
+                <span className="relative w-[36px] h-[36px] rounded-full border border-slate-200 bg-slate-50/80 text-slate-600 group-hover:bg-white group-hover:border-slate-300 group-hover:shadow-md group-hover:scale-105 group-hover:text-slate-950 flex items-center justify-center transition-all duration-200">
+                  <Icon name="bell" size={17} />
+                  {delayedCount > 0 && (
+                    <span className="absolute -top-1 -right-1 min-w-[16px] h-[16px] px-1 rounded-full bg-rose-500 text-white text-[9px] font-extrabold flex items-center justify-center border-2 border-white shadow-sm animate-pulse">
+                      {delayedCount}
+                    </span>
+                  )}
+                </span>
+                <span className="text-[10.5px] font-semibold tracking-tight text-center mt-0.5 text-slate-500 group-hover:text-slate-950 leading-tight">
+                  Delayed
+                </span>
+              </button>
+            )}
+
+            {!isPreview && (
+              <>
+                <button
+                  type="button"
+                  className="group flex flex-col items-center w-full py-0.5 transition-colors"
+                  title="Change password"
+                  onClick={() => setShowChpw(true)}
+                >
+                  <span className="w-[36px] h-[36px] rounded-full border border-slate-200 bg-slate-50/80 text-slate-600 group-hover:bg-white group-hover:border-slate-300 group-hover:shadow-md group-hover:scale-105 group-hover:text-slate-950 flex items-center justify-center transition-all duration-200">
+                    <Icon name="key" size={17} />
                   </span>
-                )}
-              </span>
-              <span className="text-[10.5px] font-semibold tracking-tight text-center mt-0.5 text-slate-500 group-hover:text-slate-950 leading-tight">
-                Delayed
-              </span>
-            </button>
+                  <span className="text-[10.5px] font-semibold tracking-tight text-center mt-0.5 text-slate-500 group-hover:text-slate-950 leading-tight">
+                    Password
+                  </span>
+                </button>
 
-            <button
-              type="button"
-              className="group flex flex-col items-center w-full py-0.5 transition-colors"
-              title="Change password"
-              onClick={() => setShowChpw(true)}
-            >
-              <span className="w-[36px] h-[36px] rounded-full border border-slate-200 bg-slate-50/80 text-slate-600 group-hover:bg-white group-hover:border-slate-300 group-hover:shadow-md group-hover:scale-105 group-hover:text-slate-950 flex items-center justify-center transition-all duration-200">
-                <Icon name="key" size={17} />
-              </span>
-              <span className="text-[10.5px] font-semibold tracking-tight text-center mt-0.5 text-slate-500 group-hover:text-slate-950 leading-tight">
-                Password
-              </span>
-            </button>
-
-            <button
-              type="button"
-              className="group flex flex-col items-center w-full py-0.5 transition-colors"
-              title="Log out"
-              onClick={handleLogout}
-            >
-              <span className="w-[36px] h-[36px] rounded-full border border-slate-200 bg-slate-50/80 text-slate-600 group-hover:bg-white group-hover:border-slate-300 group-hover:shadow-md group-hover:scale-105 group-hover:text-slate-950 flex items-center justify-center transition-all duration-200">
-                <Icon name="logout" size={17} />
-              </span>
-              <span className="text-[10.5px] font-semibold tracking-tight text-center mt-0.5 text-slate-500 group-hover:text-slate-950 leading-tight">
-                Log out
-              </span>
-            </button>
+                <button
+                  type="button"
+                  className="group flex flex-col items-center w-full py-0.5 transition-colors"
+                  title="Log out"
+                  onClick={handleLogout}
+                >
+                  <span className="w-[36px] h-[36px] rounded-full border border-slate-200 bg-slate-50/80 text-slate-600 group-hover:bg-white group-hover:border-slate-300 group-hover:shadow-md group-hover:scale-105 group-hover:text-slate-950 flex items-center justify-center transition-all duration-200">
+                    <Icon name="logout" size={17} />
+                  </span>
+                  <span className="text-[10.5px] font-semibold tracking-tight text-center mt-0.5 text-slate-500 group-hover:text-slate-950 leading-tight">
+                    Log out
+                  </span>
+                </button>
+              </>
+            )}
           </div>
         </aside>
 
-        <main className="main">{children}</main>
+        <main className="main">
+          {isDenied ? (
+            <div className="empty" style={{ marginTop: "6vh" }}>
+              <h3>No access to this tab</h3>
+              <p>
+                Your admin has not enabled this tab for your account.
+              </p>
+              <Link href={homeRoute} className="btn dark" style={{ marginTop: 12 }}>
+                Go to allowed screen
+              </Link>
+            </div>
+          ) : (
+            children
+          )}
+        </main>
       </div>
 
       {/* Change Password Modal */}
@@ -421,12 +526,18 @@ export default function Shell({
           user={user}
           onClose={() => setShowChpw(false)}
           onSave={async (data) => {
-            // Password change endpoint or simulation
-            await fetch("/api/auth/password", {
+            const res = await fetch("/api/auth/password", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
-              body: JSON.stringify(data),
-            }).catch(() => {});
+              body: JSON.stringify({
+                ...data,
+                memberId: user.id || user.memberId,
+              }),
+            });
+            const json = await res.json();
+            if (!res.ok || !json.success) {
+              throw new Error(json.error || "Failed to update password.");
+            }
           }}
         />
       )}

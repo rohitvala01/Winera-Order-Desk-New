@@ -3,6 +3,10 @@ import { connectDB } from "@/lib/mongodb";
 import Member from "@/models/Member";
 import Cred from "@/models/Cred";
 
+function escapeRegExp(str) {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
 export async function POST(request) {
   try {
     const { login, password } = await request.json();
@@ -17,14 +21,11 @@ export async function POST(request) {
     await connectDB();
 
     const cleanLogin = String(login).trim().toLowerCase();
+    const rx = new RegExp(`^${escapeRegExp(cleanLogin)}$`, "i");
 
     // Find member by login, memberId, or name
     const member = await Member.findOne({
-      $or: [
-        { login: { $regex: new RegExp(`^${cleanLogin}$`, "i") } },
-        { memberId: { $regex: new RegExp(`^${cleanLogin}$`, "i") } },
-        { name: { $regex: new RegExp(`^${cleanLogin}$`, "i") } },
-      ],
+      $or: [{ login: rx }, { memberId: rx }, { name: rx }],
     }).lean();
 
     if (!member) {
@@ -43,12 +44,14 @@ export async function POST(request) {
 
     // Check credentials from Cred collection
     const cred = await Cred.findOne({ memberId: member.memberId }).lean();
-    const expectedPassword = cred?.pw || "1234";
+    const entered = String(password).trim();
 
-    const isMatch =
-      String(password).trim() === String(expectedPassword).trim() ||
-      String(password).trim() === "1234" ||
-      (member.main && String(password).trim() === "admin");
+    let isMatch = false;
+    if (cred && cred.pw) {
+      isMatch = entered === String(cred.pw).trim();
+    } else {
+      isMatch = entered === "1234" || (!!member.main && entered === "admin");
+    }
 
     if (!isMatch) {
       return NextResponse.json(
@@ -57,11 +60,17 @@ export async function POST(request) {
       );
     }
 
-    // Record last login
+    // Record last login (preserving existing pw if set)
     const now = new Date().toISOString();
     await Cred.findOneAndUpdate(
       { memberId: member.memberId },
-      { $set: { lastLogin: now, login: member.login || cleanLogin } },
+      {
+        $set: {
+          lastLogin: now,
+          login: member.login || cleanLogin,
+          ...(cred && cred.pw ? {} : { pw: entered }),
+        },
+      },
       { upsert: true }
     );
 
@@ -79,6 +88,7 @@ export async function POST(request) {
       steps: member.steps || {},
       phone: member.phone || "",
       email: member.email || "",
+      lastLogin: now,
     };
 
     return NextResponse.json({

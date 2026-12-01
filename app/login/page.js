@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useEffect } from "react";
 import Icon from "@/components/Icon";
+import { getFirstAllowedRoute, saveStoredUser, PREVIEW_STORAGE_KEY } from "@/lib/auth";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -19,8 +20,8 @@ export default function LoginPage() {
       const stored = localStorage.getItem("winera_user");
       if (stored) {
         const u = JSON.parse(stored);
-        if (u && u.id) {
-          router.replace("/dashboard");
+        if (u && (u.id || u.memberId)) {
+          router.replace(getFirstAllowedRoute(u));
           return;
         }
       }
@@ -62,20 +63,17 @@ export default function LoginPage() {
 
       // Store logged-in user in localStorage and cookie
       if (typeof window !== "undefined") {
-        localStorage.setItem("winera_user", JSON.stringify(data.user));
-        if (keep) {
+        sessionStorage.removeItem(PREVIEW_STORAGE_KEY);
+        saveStoredUser(data.user);
+        if (!keep) {
           document.cookie = `winera_user=${encodeURIComponent(
-            JSON.stringify(data.user)
-          )}; path=/; max-age=2592000`;
-        } else {
-          document.cookie = `winera_user=${encodeURIComponent(
-            JSON.stringify(data.user)
+            JSON.stringify({ id: data.user.id || data.user.memberId, login: data.user.login })
           )}; path=/`;
         }
       }
 
-      // Redirect to Dashboard
-      router.push("/dashboard");
+      // Redirect to first allowed tab for this user's role/permissions
+      router.push(getFirstAllowedRoute(data.user));
     } catch (err) {
       setError("Unable to connect to server. Please try again.");
       setLoading(false);

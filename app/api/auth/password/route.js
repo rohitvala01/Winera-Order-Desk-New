@@ -19,7 +19,7 @@ export async function POST(request) {
     const currentCred = await Cred.findOne({ memberId: targetId }).lean();
     const expectedOld = currentCred?.pw || "1234";
 
-    if (oldPw && oldPw !== expectedOld && oldPw !== "1234") {
+    if (!oldPw || String(oldPw).trim() !== String(expectedOld).trim()) {
       return NextResponse.json(
         { success: false, error: "Current password is wrong." },
         { status: 401 }

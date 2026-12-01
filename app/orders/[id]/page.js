@@ -16,10 +16,12 @@ import { OrderFileModal } from "@/components/modals/OrderFileModal";
 import ProjectTeamModal from "@/components/modals/ProjectTeamModal";
 import Toast from "@/components/Toast";
 import { STAGES } from "@/lib/constants";
+import { useAuth } from "@/lib/auth";
 
 export default function OrderDetailPage() {
   const params = useParams();
   const router = useRouter();
+  const auth = useAuth();
   const id = params?.id;
 
   const [loading, setLoading] = useState(true);
@@ -50,7 +52,19 @@ export default function OrderDetailPage() {
     setTimeout(() => setToast({ message: "", visible: false }), 4000);
   };
 
-  const currentUser = { id: "m0", name: "You (Main admin)", role: "Main admin" };
+  const currentUser = auth.user || { id: "m0", name: "You (Main admin)", role: "Main admin" };
+
+  const guardWrite = (allowed, denyMsg = "You don't have permission for this action.") => {
+    if (!allowed) {
+      showToast(denyMsg);
+      return false;
+    }
+    if (auth.isPreview) {
+      showToast("This is a preview of what they can do. Exit preview to make changes.");
+      return false;
+    }
+    return true;
+  };
 
   const loadData = useCallback(async () => {
     if (!id) return;
@@ -88,6 +102,8 @@ export default function OrderDetailPage() {
     if (!stageModal || !order) return;
     const { stageKey, mode } = stageModal;
     const isEdit = mode === "edit";
+    const allowed = isEdit ? auth.canSign(stageKey) || auth.can("editProject") : auth.canSign(stageKey);
+    if (!guardWrite(allowed, "You don't have permission to sign or edit this step.")) return;
 
     try {
       const existing = (order.stages || {})[stageKey] || {};
@@ -146,6 +162,7 @@ export default function OrderDetailPage() {
   const handleMarkNa = async (naData) => {
     if (!naModal || !order) return;
     const { stageKey } = naModal;
+    if (!guardWrite(auth.canSign(stageKey), "You don't have permission to mark this step N/A.")) return;
     const note = typeof naData === "string" ? naData : (naData?.note || "");
     const date = (typeof naData === "object" && naData?.date) ? naData.date : new Date().toISOString().slice(0, 10);
     try {
@@ -196,6 +213,7 @@ export default function OrderDetailPage() {
   const handleReopen = async (reopenData) => {
     if (!reopenModal || !order) return;
     const { stageKey } = reopenModal;
+    if (!guardWrite(auth.can("reopen"), "You don't have permission to reopen steps.")) return;
     const reason = typeof reopenData === "string" ? reopenData : (reopenData?.reason || "Reopened");
     try {
       const updatedStages = { ...(order.stages || {}) };
@@ -236,6 +254,7 @@ export default function OrderDetailPage() {
 
   // Handle Note
   const handleSaveNote = async (noteData) => {
+    if (!guardWrite(auth.can("notes"), "You don't have permission to add notes.")) return;
     try {
       const res = await fetch(`/api/orders/${id}/logs`, {
         method: "POST",
@@ -260,6 +279,7 @@ export default function OrderDetailPage() {
 
   // Handle Client Update Log
   const handleClientUpdateLog = async (text) => {
+    if (!guardWrite(auth.can("notes"), "You don't have permission to log client updates.")) return;
     try {
       const res = await fetch(`/api/orders/${id}/logs`, {
         method: "POST",
@@ -283,6 +303,7 @@ export default function OrderDetailPage() {
 
   // Handle Project Team Save
   const handleSaveTeam = async (teamIds) => {
+    if (!guardWrite(auth.can("manageTeam"), "You don't have permission to manage project teams.")) return;
     try {
       const res = await fetch(`/api/orders/${id}`, {
         method: "PATCH",
@@ -304,6 +325,7 @@ export default function OrderDetailPage() {
   const handleSaveStepTeam = async (memberIds) => {
     if (!stepTeamModal?.stageKey) return;
     const stageKey = stepTeamModal.stageKey;
+    if (!guardWrite(auth.can("manageTeam") || auth.canSign(stageKey), "You don't have permission to manage step team.")) return;
     try {
       const updatedStepTeam = {
         ...(order.stepTeam || {}),
@@ -328,6 +350,7 @@ export default function OrderDetailPage() {
 
   // Handle File Uploads
   const handleUploadFiles = async (stageKey, files) => {
+    if (!guardWrite(auth.canSign(stageKey) || auth.can("editProject"), "You don't have permission to upload files.")) return;
     try {
       const newFiles = [...(order.files || [])];
       for (let i = 0; i < files.length; i++) {
@@ -372,11 +395,16 @@ export default function OrderDetailPage() {
 
   // Handle Task Create
   const handleSaveTask = async (taskData) => {
+    if (!guardWrite(auth.can("addTasks"), "You don't have permission to add tasks.")) return;
     try {
       const res = await fetch("/api/tasks", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...taskData, projectId: id }),
+        body: JSON.stringify({
+          ...taskData,
+          projectId: id,
+          createdBy: currentUser.id || currentUser.memberId,
+        }),
       });
       const data = await res.json();
       setTasks((prev) => [data, ...prev]);
@@ -389,6 +417,10 @@ export default function OrderDetailPage() {
 
   // Handle Task Toggle
   const handleToggleTask = async (taskId, done) => {
+    const tObj = tasks.find((x) => (x.taskId || x.id) === taskId);
+    const myId = currentUser.id || currentUser.memberId;
+    const allowed = auth.can("addTasks") || (tObj && myId && (tObj.assignees || []).includes(myId));
+    if (!guardWrite(allowed, "You don't have permission to update this task.")) return;
     try {
       const res = await fetch(`/api/tasks/${taskId}`, {
         method: "PATCH",
@@ -410,6 +442,7 @@ export default function OrderDetailPage() {
 
   // Handle Timeline Plan update
   const handleSavePlan = async (planDays) => {
+    if (!guardWrite(auth.can("editTimeline"), "You don't have permission to edit timeline.")) return;
     try {
       const res = await fetch(`/api/orders/${id}`, {
         method: "PATCH",
@@ -429,6 +462,7 @@ export default function OrderDetailPage() {
 
   // Handle Order File Edit
   const handleSaveOrderEdit = async (orderData) => {
+    if (!guardWrite(auth.can("editProject"), "You don't have permission to edit project details.")) return;
     try {
       const res = await fetch(`/api/orders/${id}`, {
         method: "PATCH",
@@ -448,6 +482,7 @@ export default function OrderDetailPage() {
 
   // Handle Delete Order
   const handleDeleteOrder = async () => {
+    if (!guardWrite(auth.isMain || auth.can("deleteProject"), "Only the main admin can delete a project.")) return;
     try {
       const res = await fetch(`/api/orders/${id}`, { method: "DELETE" });
       const data = await res.json();
@@ -463,18 +498,20 @@ export default function OrderDetailPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#f4f3ef] flex items-center justify-center p-6">
-        <div className="text-center space-y-2">
-          <h1 className="text-2xl font-bold text-[#151515]">Loading project…</h1>
-          <p className="text-sm text-[#76746d]">Connecting to database.</p>
+      <Shell auth={auth} requiredTab="projects" currentUser={currentUser}>
+        <div className="min-h-[60vh] flex items-center justify-center p-6">
+          <div className="text-center space-y-2">
+            <h1 className="text-2xl font-bold text-[#151515]">Loading project…</h1>
+            <p className="text-sm text-[#76746d]">Connecting to database.</p>
+          </div>
         </div>
-      </div>
+      </Shell>
     );
   }
 
   if (!order) {
     return (
-      <Shell currentUser={currentUser}>
+      <Shell auth={auth} requiredTab="projects" currentUser={currentUser}>
         <div className="bg-white rounded-[20px] p-12 text-center max-w-md mx-auto my-12 border border-[#eae8e0]">
           <h3 className="text-xl font-bold text-[#151515] mb-2">Project not found</h3>
           <p className="text-sm text-[#76746d] mb-6">
@@ -492,32 +529,69 @@ export default function OrderDetailPage() {
     );
   }
 
+  if (auth.authReady && !auth.orderVisible(order)) {
+    return (
+      <Shell auth={auth} requiredTab="projects" currentUser={currentUser}>
+        <div className="bg-white rounded-[20px] p-12 text-center max-w-md mx-auto my-12 border border-[#eae8e0]">
+          <h3 className="text-xl font-bold text-[#151515] mb-2">No access to this project</h3>
+          <p className="text-sm text-[#76746d] mb-6">
+            You can only open projects assigned to you or your team.
+          </p>
+          <button
+            type="button"
+            className="px-5 py-2.5 rounded-full bg-[#151515] text-white font-semibold text-sm hover:bg-black transition shadow-sm"
+            onClick={() => router.push("/projects")}
+          >
+            Back to projects
+          </button>
+        </div>
+      </Shell>
+    );
+  }
+
+  const ordersMap = { [order.id || order.orderId]: order };
+  const visibleTasks = auth.authReady ? tasks.filter((t) => auth.taskVisible(t, ordersMap)) : [];
+
   return (
     <>
-      <Shell currentUser={currentUser}>
+      <Shell auth={auth} requiredTab="projects" currentUser={currentUser}>
         <OrderDetailView
           order={order}
           logs={logs}
-          tasks={tasks}
+          tasks={visibleTasks}
           members={members}
           config={config}
+          currentUser={currentUser}
+          permissions={{
+            can: auth.can,
+            canSign: auth.canSign,
+            isMain: auth.isMain,
+            tabOk: auth.tabOk,
+          }}
           onBack={() => router.push("/projects")}
-          onEditOrder={() => setEditOrderModal(true)}
-          onOpenStageModal={(stageKey, mode) =>
-            setStageModal({ stageKey, mode })
-          }
-          onOpenNaModal={(stageKey) => setNaModal({ stageKey })}
-          onOpenReopenModal={(stageKey) => setReopenModal({ stageKey })}
-          onOpenTimelineModal={() => setTimelineModal(true)}
-          onOpenNoteModal={() => setNoteModal(true)}
-          onOpenTaskModal={() => setTaskModal(true)}
+          onEditOrder={() => guardWrite(auth.can("editProject")) && setEditOrderModal(true)}
+          onOpenStageModal={(stageKey, mode) => {
+            const allowed = mode === "edit" ? auth.canSign(stageKey) || auth.can("editProject") : auth.canSign(stageKey);
+            if (guardWrite(allowed)) setStageModal({ stageKey, mode });
+          }}
+          onOpenNaModal={(stageKey) => guardWrite(auth.canSign(stageKey)) && setNaModal({ stageKey })}
+          onOpenReopenModal={(stageKey) => guardWrite(auth.can("reopen")) && setReopenModal({ stageKey })}
+          onOpenTimelineModal={() => guardWrite(auth.can("editTimeline")) && setTimelineModal(true)}
+          onOpenNoteModal={() => guardWrite(auth.can("notes")) && setNoteModal(true)}
+          onOpenTaskModal={() => guardWrite(auth.can("addTasks")) && setTaskModal(true)}
           onOpenClientUpdate={() => setClientUpdateModal(true)}
           onOpenOrderFile={() => setOrderFileModal(true)}
-          onOpenTeamModal={() => setTeamModal(true)}
-          onOpenStepTeamModal={(stageKey) => setStepTeamModal({ stageKey })}
+          onOpenTeamModal={() => guardWrite(auth.can("manageTeam")) && setTeamModal(true)}
+          onOpenStepTeamModal={(stageKey) =>
+            guardWrite(auth.can("manageTeam") || auth.canSign(stageKey)) &&
+            setStepTeamModal({ stageKey })
+          }
           onUploadFiles={handleUploadFiles}
           onToggleTask={handleToggleTask}
-          onDeleteOrder={() => setConfirmModal("delete-order")}
+          onDeleteOrder={() =>
+            guardWrite(auth.isMain || auth.can("deleteProject"), "Only the main admin can delete a project.") &&
+            setConfirmModal("delete-order")
+          }
         />
       </Shell>
 
@@ -525,6 +599,7 @@ export default function OrderDetailPage() {
       {clientUpdateModal && (
         <ClientUpdateModal
           order={order}
+          canNotes={auth.can("notes") && !auth.isPreview}
           onLogSent={handleClientUpdateLog}
           onClose={() => setClientUpdateModal(false)}
         />
@@ -536,6 +611,7 @@ export default function OrderDetailPage() {
           order={order}
           logs={logs}
           config={config}
+          canDownload={auth.can("download")}
           onClose={() => setOrderFileModal(false)}
         />
       )}

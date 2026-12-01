@@ -37,6 +37,8 @@ export default function OrdersView({
   setStageFilter,
   activeTab: propActiveTab,
   setActiveTab: propSetActiveTab,
+  canCreate = true,
+  allProjects = true,
   onSelectOrder,
   onNewOrder,
 }) {
@@ -230,14 +232,16 @@ export default function OrdersView({
             )}
 
             {/* New Project Button */}
-            <button
-              type="button"
-              className="btn dark"
-              onClick={onNewOrder}
-            >
-              <Icon name="plus" size={16} />
-              New project
-            </button>
+            {canCreate && (
+              <button
+                type="button"
+                className="btn dark"
+                onClick={onNewOrder}
+              >
+                <Icon name="plus" size={16} />
+                New project
+              </button>
+            )}
           </div>
         </div>
 
@@ -300,12 +304,15 @@ export default function OrdersView({
         <div className="empty">
           <h3>No projects yet</h3>
           <p>
-            Create the first project when a deal closes. Every step after that
-            gets signed here.
+            {allProjects
+              ? "Create the first project when a deal closes. Every step after that gets signed here."
+              : "You have not been added to a project team yet."}
           </p>
-          <button type="button" className="btn dark" onClick={onNewOrder}>
-            New project
-          </button>
+          {canCreate && (
+            <button type="button" className="btn dark" onClick={onNewOrder}>
+              New project
+            </button>
+          )}
         </div>
       ) : vmode === "list" ? (
         rows.length ? (
@@ -360,7 +367,7 @@ export default function OrdersView({
                       items.map((x) => renderCard(x))
                     ) : (
                       <div className="hatch">
-                        {ci === 0 && activeTab === "open" ? (
+                        {ci === 0 && activeTab === "open" && canCreate ? (
                           <button
                             type="button"
                             className="circ"
@@ -502,7 +509,7 @@ export default function OrdersView({
             <span
               className="av"
               style={{
-                background: `hsl(${hue(leadMid)}, 65%, 45%)`,
+                background: hue(leadMid),
                 color: "#fff",
               }}
             >
@@ -626,7 +633,7 @@ export default function OrdersView({
                   className="av"
                   title={getMemberName(mid)}
                   style={{
-                    background: `hsl(${hue(mid)}, 65%, 45%)`,
+                    background: hue(mid),
                     color: "#fff",
                     width: 24,
                     height: 24,

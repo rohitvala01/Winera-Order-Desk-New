@@ -168,15 +168,27 @@ export default function MemberModal({ member, onSave, onDelete, onClose }) {
     if (role !== "viewer") setRole("custom");
   };
 
+  const [pwErr, setPwErr] = useState("");
+
   const handleSubmit = (e) => {
     e.preventDefault();
+    setPwErr("");
     if (!name.trim()) {
-      alert("Please enter the user's name.");
+      setPwErr("Please enter the user's name.");
       return;
     }
     const cleanLogin = login.trim().toLowerCase();
-    if (cleanLogin && cleanLogin.length < 3) {
-      alert("Login ID must be at least 3 characters.");
+    if (!cleanLogin || cleanLogin.length < 3) {
+      setPwErr("Login ID must be at least 3 characters.");
+      return;
+    }
+    const cleanPw = password.trim();
+    if ((isNew || !member?.login) && !cleanPw) {
+      setPwErr("Please set a password for this user (at least 4 characters).");
+      return;
+    }
+    if (cleanPw && cleanPw.length < 4) {
+      setPwErr("Password must be at least 4 characters.");
       return;
     }
 
@@ -185,8 +197,8 @@ export default function MemberModal({ member, onSave, onDelete, onClose }) {
       name: name.trim(),
       phone: phone.trim(),
       email: email.trim(),
-      login: cleanLogin || name.trim().toLowerCase().replace(/[^a-z0-9]/g, ""),
-      password: password.trim() || undefined,
+      login: cleanLogin,
+      password: cleanPw || undefined,
       role: isMain ? "admin" : role,
       team,
       active: isMain ? true : active,
@@ -289,6 +301,11 @@ export default function MemberModal({ member, onSave, onDelete, onClose }) {
               <p className="hint" style={{ marginTop: "6px" }}>
                 Give the login ID and password to this person. Passwords are encrypted so you can always set a new one here.
               </p>
+              {pwErr && (
+                <p className="lerr" role="alert" style={{ marginTop: "6px" }}>
+                  {pwErr}
+                </p>
+              )}
             </div>
 
             {/* Role & Department */}

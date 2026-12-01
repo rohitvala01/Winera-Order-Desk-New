@@ -26,6 +26,7 @@ export default function OrderModal({
   orders = [],
   members = {},
   config,
+  currentUser,
   onSave,
   onClose,
 }) {
@@ -81,7 +82,8 @@ export default function OrderModal({
   // Project team (for new project)
   const [team, setTeam] = useState(() => {
     if (order?.team?.length) return new Set(order.team);
-    // Default to first member if available
+    const myId = currentUser?.id || currentUser?.memberId;
+    if (myId) return new Set([myId]);
     return memberList.length > 0 ? new Set([memberList[0].id]) : new Set();
   });
 

@@ -27,6 +27,8 @@ export default function OrderDetailView({
   tasks = [],
   members = {},
   config,
+  currentUser,
+  permissions = {},
   onBack,
   onEditOrder,
   onOpenStageModal,
@@ -47,6 +49,12 @@ export default function OrderDetailView({
   const [uploadStepKey, setUploadStepKey] = useState(null);
 
   if (!order) return null;
+
+  const can = permissions.can || (() => true);
+  const canSign = permissions.canSign || (() => true);
+  const isMain = permissions.isMain !== undefined ? permissions.isMain : true;
+  const tabOk = permissions.tabOk || (() => true);
+  const myId = currentUser?.id || currentUser?.memberId;
 
   const c = order.client || {};
   const s = order.site || {};
@@ -193,22 +201,26 @@ export default function OrderDetailView({
               <span>Order file</span>
             </button>
 
-            <button
-              type="button"
-              onClick={onEditOrder}
-              className="px-4 py-2 rounded-full bg-white hover:bg-[#f4f3ef] border border-[#dedcd4] text-[#151515] font-semibold text-[13.5px] transition shadow-xs"
-            >
-              Edit project
-            </button>
+            {can("editProject") && (
+              <button
+                type="button"
+                onClick={onEditOrder}
+                className="px-4 py-2 rounded-full bg-white hover:bg-[#f4f3ef] border border-[#dedcd4] text-[#151515] font-semibold text-[13.5px] transition shadow-xs"
+              >
+                Edit project
+              </button>
+            )}
 
-            <button
-              type="button"
-              onClick={onOpenTimelineModal}
-              className="px-4 py-2 rounded-full bg-white hover:bg-[#f4f3ef] border border-[#dedcd4] text-[#151515] font-semibold text-[13.5px] inline-flex items-center gap-2 transition shadow-xs"
-            >
-              <Icon name="clock" size={16} />
-              <span>Edit timeline</span>
-            </button>
+            {can("editTimeline") && (
+              <button
+                type="button"
+                onClick={onOpenTimelineModal}
+                className="px-4 py-2 rounded-full bg-white hover:bg-[#f4f3ef] border border-[#dedcd4] text-[#151515] font-semibold text-[13.5px] inline-flex items-center gap-2 transition shadow-xs"
+              >
+                <Icon name="clock" size={16} />
+                <span>Edit timeline</span>
+              </button>
+            )}
           </div>
         </div>
 
@@ -434,117 +446,141 @@ export default function OrderDetailView({
                         </div>
 
                         {/* Step team row */}
-                        <div className="flex items-center gap-2 flex-wrap pt-1">
-                          <span className="text-[12px] font-bold text-[#151515]/70 mr-1">
-                            Step team
-                          </span>
-                          {stepMemberIds.length > 0 ? (
-                            stepMemberIds.map((mid) => (
-                              <span
-                                key={mid}
-                                className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full bg-white/80 text-[12px] font-semibold text-[#151515]"
-                              >
-                                <span
-                                  className="w-4 h-4 rounded-full text-white text-[8px] font-bold grid place-items-center"
-                                  style={{ background: hue(mid) }}
-                                >
-                                  {initials(members[mid]?.name)}
-                                </span>
-                                <span>{members[mid]?.name}</span>
-                              </span>
-                            ))
-                          ) : (
-                            <span className="text-[12px] font-medium text-[#151515]/70">
-                              No one assigned
+                        {(stepMemberIds.length > 0 || can("manageTeam") || canSign(g.k)) && (
+                          <div className="flex items-center gap-2 flex-wrap pt-1">
+                            <span className="text-[12px] font-bold text-[#151515]/70 mr-1">
+                              Step team
                             </span>
-                          )}
-                          <button
-                            type="button"
-                            onClick={() => onOpenStepTeamModal && onOpenStepTeamModal(g.k)}
-                            className="h-7 px-3 rounded-full bg-white hover:bg-neutral-50 text-[12px] font-semibold text-[#151515] inline-flex items-center gap-1 transition shadow-xs"
-                          >
-                            <Icon name="plus" size={12} />
-                            <span>{stepMemberIds.length > 0 ? "Add / remove" : "Add member"}</span>
-                          </button>
-                        </div>
+                            {stepMemberIds.length > 0 ? (
+                              stepMemberIds.map((mid) => (
+                                <span
+                                  key={mid}
+                                  className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full bg-white/80 text-[12px] font-semibold text-[#151515]"
+                                >
+                                  <span
+                                    className="w-4 h-4 rounded-full text-white text-[8px] font-bold grid place-items-center"
+                                    style={{ background: hue(mid) }}
+                                  >
+                                    {initials(members[mid]?.name)}
+                                  </span>
+                                  <span>{members[mid]?.name}</span>
+                                </span>
+                              ))
+                            ) : (
+                              <span className="text-[12px] font-medium text-[#151515]/70">
+                                No one assigned
+                              </span>
+                            )}
+                            {(can("manageTeam") || canSign(g.k)) && (
+                              <button
+                                type="button"
+                                onClick={() => onOpenStepTeamModal && onOpenStepTeamModal(g.k)}
+                                className="h-7 px-3 rounded-full bg-white hover:bg-neutral-50 text-[12px] font-semibold text-[#151515] inline-flex items-center gap-1 transition shadow-xs"
+                              >
+                                <Icon name="plus" size={12} />
+                                <span>{stepMemberIds.length > 0 ? "Add / remove" : "Add member"}</span>
+                              </button>
+                            )}
+                          </div>
+                        )}
 
                         {/* Tasks row */}
-                        <div className="space-y-2 pt-1">
-                          <div className="flex items-center gap-2">
-                            <span className="text-[12px] font-bold text-[#151515]/70 mr-1">
-                              Tasks &amp; dates {stepTasks.length > 0 && `· ${stepTasks.length}`}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={onOpenTaskModal}
-                              className="h-7 px-3 rounded-full bg-white hover:bg-neutral-50 text-[12px] font-semibold text-[#151515] inline-flex items-center gap-1 transition shadow-xs"
-                            >
-                              <Icon name="plus" size={12} />
-                              <span>Add task</span>
-                            </button>
-                          </div>
-                          {stepTasks.length > 0 && (
-                            <div className="space-y-1.5 bg-white/50 p-2.5 rounded-xl">
-                              {stepTasks.map((t) => (
-                                <div key={t.id || t.taskId} className="flex items-center gap-2 text-xs">
-                                  <button
-                                    type="button"
-                                    onClick={() => onToggleTask && onToggleTask(t.id || t.taskId, !t.done)}
-                                    className={`w-4 h-4 rounded-full border border-black/30 flex items-center justify-center ${
-                                      t.done ? "bg-[#151515] text-white" : "bg-white"
-                                    }`}
-                                  >
-                                    {t.done && <Icon name="check" size={10} />}
-                                  </button>
-                                  <span className={t.done ? "line-through text-black/50" : "font-medium"}>
-                                    {t.title}
-                                  </span>
-                                  <span className="text-black/50 ml-auto">{fd(t.date)}</span>
-                                </div>
-                              ))}
+                        {(stepTasks.length > 0 || can("addTasks")) && (
+                          <div className="space-y-2 pt-1">
+                            <div className="flex items-center gap-2">
+                              <span className="text-[12px] font-bold text-[#151515]/70 mr-1">
+                                Tasks &amp; dates {stepTasks.length > 0 && `· ${stepTasks.length}`}
+                              </span>
+                              {can("addTasks") && (
+                                <button
+                                  type="button"
+                                  onClick={onOpenTaskModal}
+                                  className="h-7 px-3 rounded-full bg-white hover:bg-neutral-50 text-[12px] font-semibold text-[#151515] inline-flex items-center gap-1 transition shadow-xs"
+                                >
+                                  <Icon name="plus" size={12} />
+                                  <span>Add task</span>
+                                </button>
+                              )}
                             </div>
-                          )}
-                        </div>
+                            {stepTasks.length > 0 && (
+                              <div className="space-y-1.5 bg-white/50 p-2.5 rounded-xl">
+                                {stepTasks.map((t) => {
+                                  const canToggle = can("addTasks") || (myId && (t.assignees || []).includes(myId));
+                                  return (
+                                    <div key={t.id || t.taskId} className="flex items-center gap-2 text-xs">
+                                      <button
+                                        type="button"
+                                        disabled={!canToggle}
+                                        onClick={() => canToggle && onToggleTask && onToggleTask(t.id || t.taskId, !t.done)}
+                                        className={`w-4 h-4 rounded-full border border-black/30 flex items-center justify-center ${
+                                          t.done ? "bg-[#151515] text-white" : "bg-white"
+                                        } ${!canToggle ? "opacity-60 cursor-default" : ""}`}
+                                      >
+                                        {t.done && <Icon name="check" size={10} />}
+                                      </button>
+                                      <span className={t.done ? "line-through text-black/50" : "font-medium"}>
+                                        {t.title}
+                                      </span>
+                                      <span className="text-black/50 ml-auto">{fd(t.date)}</span>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            )}
+                          </div>
+                        )}
 
                         {/* Files & photos row */}
-                        <div className="space-y-1.5 pt-1">
-                          <div className="flex items-center gap-2">
-                            <span className="text-[12px] font-bold text-[#151515]/70 mr-1">
-                              Files &amp; photos {stepFiles.length > 0 && `· ${stepFiles.length}`}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => triggerUpload(g.k)}
-                              className="h-7 px-3 rounded-full bg-white hover:bg-neutral-50 text-[12px] font-semibold text-[#151515] inline-flex items-center gap-1 transition shadow-xs"
-                            >
-                              <Icon name="upload" size={12} />
-                              <span>Upload</span>
-                            </button>
+                        {(stepFiles.length > 0 || canSign(g.k) || can("editProject")) && (
+                          <div className="space-y-1.5 pt-1">
+                            <div className="flex items-center gap-2">
+                              <span className="text-[12px] font-bold text-[#151515]/70 mr-1">
+                                Files &amp; photos {stepFiles.length > 0 && `· ${stepFiles.length}`}
+                              </span>
+                              {(canSign(g.k) || can("editProject")) && (
+                                <button
+                                  type="button"
+                                  onClick={() => triggerUpload(g.k)}
+                                  className="h-7 px-3 rounded-full bg-white hover:bg-neutral-50 text-[12px] font-semibold text-[#151515] inline-flex items-center gap-1 transition shadow-xs"
+                                >
+                                  <Icon name="upload" size={12} />
+                                  <span>Upload</span>
+                                </button>
+                              )}
+                            </div>
+                            {(canSign(g.k) || can("editProject")) && (
+                              <p className="text-[12px] text-[#151515]/65 leading-relaxed">
+                                Drop files here or press Upload. Photos are saved as JPG (PNG/WEBP are converted), videos MP4, documents PDF. Up to 20 MB each.
+                              </p>
+                            )}
                           </div>
-                          <p className="text-[12px] text-[#151515]/65 leading-relaxed">
-                            Drop files here or press Upload. Photos are saved as JPG (PNG/WEBP are converted), videos MP4, documents PDF. Up to 20 MB each.
-                          </p>
-                        </div>
+                        )}
 
                         {/* Actions buttons */}
-                        <div className="flex items-center gap-2.5 pt-2 flex-wrap">
-                          <button
-                            type="button"
-                            onClick={() => onOpenStageModal(g.k, "sign")}
-                            className="px-5 py-2 rounded-full bg-[#151515] text-white hover:bg-black font-semibold text-[13.5px] inline-flex items-center gap-2 transition shadow-xs"
-                          >
-                            <Icon name="check" size={16} />
-                            <span>Sign &amp; mark done</span>
-                          </button>
+                        {canSign(g.k) ? (
+                          <div className="flex items-center gap-2.5 pt-2 flex-wrap">
+                            <button
+                              type="button"
+                              onClick={() => onOpenStageModal(g.k, "sign")}
+                              className="px-5 py-2 rounded-full bg-[#151515] text-white hover:bg-black font-semibold text-[13.5px] inline-flex items-center gap-2 transition shadow-xs"
+                            >
+                              <Icon name="check" size={16} />
+                              <span>Sign &amp; mark done</span>
+                            </button>
 
-                          <button
-                            type="button"
-                            onClick={() => onOpenNaModal(g.k)}
-                            className="px-5 py-2 rounded-full bg-white hover:bg-neutral-50 text-[#151515] font-semibold text-[13.5px] transition shadow-xs border border-transparent"
-                          >
-                            Not applicable
-                          </button>
-                        </div>
+                            <button
+                              type="button"
+                              onClick={() => onOpenNaModal(g.k)}
+                              className="px-5 py-2 rounded-full bg-white hover:bg-neutral-50 text-[#151515] font-semibold text-[13.5px] transition shadow-xs border border-transparent"
+                            >
+                              Not applicable
+                            </button>
+                          </div>
+                        ) : (
+                          <p className="text-[12px] font-semibold text-[#151515]/65 pt-1">
+                            Signed by {g.team} team.
+                          </p>
+                        )}
                       </div>
                     </div>
                   </article>
@@ -643,22 +679,28 @@ export default function OrderDetailView({
                         </div>
 
                         {/* Action buttons: Edit details & Reopen */}
-                        <div className="flex items-center gap-2 pt-1">
-                          <button
-                            type="button"
-                            onClick={() => onOpenStageModal(g.k, "edit")}
-                            className="px-3 py-1 rounded-full border border-[#dedcd4] bg-white hover:bg-[#f4f3ef] text-[12px] font-semibold text-[#151515] transition"
-                          >
-                            Edit details
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => onOpenReopenModal(g.k)}
-                            className="px-3 py-1 rounded-full border border-[#dedcd4] bg-white hover:bg-[#f4f3ef] text-[12px] font-semibold text-[#151515] transition"
-                          >
-                            Reopen step
-                          </button>
-                        </div>
+                        {(canSign(g.k) || can("editProject") || can("reopen")) && (
+                          <div className="flex items-center gap-2 pt-1">
+                            {(canSign(g.k) || can("editProject")) && (
+                              <button
+                                type="button"
+                                onClick={() => onOpenStageModal(g.k, "edit")}
+                                className="px-3 py-1 rounded-full border border-[#dedcd4] bg-white hover:bg-[#f4f3ef] text-[12px] font-semibold text-[#151515] transition"
+                              >
+                                Edit details
+                              </button>
+                            )}
+                            {can("reopen") && (
+                              <button
+                                type="button"
+                                onClick={() => onOpenReopenModal(g.k)}
+                                className="px-3 py-1 rounded-full border border-[#dedcd4] bg-white hover:bg-[#f4f3ef] text-[12px] font-semibold text-[#151515] transition"
+                              >
+                                Reopen step
+                              </button>
+                            )}
+                          </div>
+                        )}
                       </div>
                     </div>
                   </article>
@@ -693,15 +735,17 @@ export default function OrderDetailView({
                             <b>NOT APPLICABLE</b> {nm(d.by)} · {fdt(d.at)}
                           </span>
                         </div>
-                        <div className="pt-1">
-                          <button
-                            type="button"
-                            onClick={() => onOpenReopenModal(g.k)}
-                            className="px-3 py-1 rounded-full border border-[#dedcd4] bg-white hover:bg-[#f4f3ef] text-[12px] font-semibold text-[#151515] transition"
-                          >
-                            Reopen step
-                          </button>
-                        </div>
+                        {can("reopen") && (
+                          <div className="pt-1">
+                            <button
+                              type="button"
+                              onClick={() => onOpenReopenModal(g.k)}
+                              className="px-3 py-1 rounded-full border border-[#dedcd4] bg-white hover:bg-[#f4f3ef] text-[12px] font-semibold text-[#151515] transition"
+                            >
+                              Reopen step
+                            </button>
+                          </div>
+                        )}
                       </div>
                     </div>
                   </article>
@@ -737,45 +781,51 @@ export default function OrderDetailView({
                       </p>
 
                       {/* Step team */}
-                      <div className="flex items-center gap-2 flex-wrap pt-0.5">
-                        <span className="text-[12px] font-bold text-[#76746d] mr-1">
-                          Step team
-                        </span>
-                        {stepMemberIds.length > 0 ? (
-                          stepMemberIds.map((mid) => (
-                            <span
-                              key={mid}
-                              className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#151515]"
-                            >
-                              {members[mid]?.name}
-                            </span>
-                          ))
-                        ) : (
-                          <span className="text-[12px] font-medium text-[#76746d]">
-                            No one assigned
+                      {(stepMemberIds.length > 0 || can("manageTeam") || canSign(g.k)) && (
+                        <div className="flex items-center gap-2 flex-wrap pt-0.5">
+                          <span className="text-[12px] font-bold text-[#76746d] mr-1">
+                            Step team
                           </span>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => onOpenStepTeamModal && onOpenStepTeamModal(g.k)}
-                          className="h-6 px-2.5 rounded-full border border-[#dedcd4] bg-white hover:bg-[#f4f3ef] text-[11px] font-semibold text-[#151515] inline-flex items-center gap-1 transition"
-                        >
-                          <Icon name="plus" size={10} />
-                          <span>Add member</span>
-                        </button>
-                      </div>
+                          {stepMemberIds.length > 0 ? (
+                            stepMemberIds.map((mid) => (
+                              <span
+                                key={mid}
+                                className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#151515]"
+                              >
+                                {members[mid]?.name}
+                              </span>
+                            ))
+                          ) : (
+                            <span className="text-[12px] font-medium text-[#76746d]">
+                              No one assigned
+                            </span>
+                          )}
+                          {(can("manageTeam") || canSign(g.k)) && (
+                            <button
+                              type="button"
+                              onClick={() => onOpenStepTeamModal && onOpenStepTeamModal(g.k)}
+                              className="h-6 px-2.5 rounded-full border border-[#dedcd4] bg-white hover:bg-[#f4f3ef] text-[11px] font-semibold text-[#151515] inline-flex items-center gap-1 transition"
+                            >
+                              <Icon name="plus" size={10} />
+                              <span>Add member</span>
+                            </button>
+                          )}
+                        </div>
+                      )}
 
                       {/* Add task button */}
-                      <div className="pt-0.5">
-                        <button
-                          type="button"
-                          onClick={onOpenTaskModal}
-                          className="h-6 px-2.5 rounded-full border border-[#dedcd4] bg-white hover:bg-[#f4f3ef] text-[11px] font-semibold text-[#151515] inline-flex items-center gap-1 transition"
-                        >
-                          <Icon name="plus" size={10} />
-                          <span>Add task</span>
-                        </button>
-                      </div>
+                      {can("addTasks") && (
+                        <div className="pt-0.5">
+                          <button
+                            type="button"
+                            onClick={onOpenTaskModal}
+                            className="h-6 px-2.5 rounded-full border border-[#dedcd4] bg-white hover:bg-[#f4f3ef] text-[11px] font-semibold text-[#151515] inline-flex items-center gap-1 transition"
+                          >
+                            <Icon name="plus" size={10} />
+                            <span>Add task</span>
+                          </button>
+                        </div>
+                      )}
                     </div>
                   </div>
                 </article>
@@ -792,20 +842,25 @@ export default function OrderDetailView({
           <div className="bg-white rounded-[20px] p-5 shadow-xs border border-[#eae8e0]/60 space-y-3.5">
             <div className="flex items-center justify-between">
               <h4 className="text-[15px] font-bold text-[#151515]">Project team</h4>
-              <button
-                type="button"
-                onClick={onOpenTeamModal}
-                className="w-6 h-6 rounded-full bg-[#f4f3ef] hover:bg-[#eae8e0] text-[#151515] flex items-center justify-center transition shadow-xs"
-                title="Add or remove team members"
-                aria-label="Add or remove team members"
-              >
-                <Icon name="plus" size={13} />
-              </button>
+              {can("manageTeam") && (
+                <button
+                  type="button"
+                  onClick={onOpenTeamModal}
+                  className="w-6 h-6 rounded-full bg-[#f4f3ef] hover:bg-[#eae8e0] text-[#151515] flex items-center justify-center transition shadow-xs"
+                  title="Add or remove team members"
+                  aria-label="Add or remove team members"
+                >
+                  <Icon name="plus" size={13} />
+                </button>
+              )}
             </div>
 
             {teamMemberIds.length === 0 ? (
               <p className="text-[13px] text-[#76746d]">
-                No one added yet. Add the people working on this project; they will see it and can be given its tasks.
+                No one added yet.
+                {can("manageTeam")
+                  ? " Add the people working on this project; they will see it and can be given its tasks."
+                  : ""}
               </p>
             ) : (
               <ul className="space-y-3">
@@ -845,14 +900,16 @@ export default function OrderDetailView({
           <div className="bg-white rounded-[20px] p-5 shadow-xs border border-[#eae8e0]/60 space-y-3.5">
             <div className="flex items-center justify-between">
               <h4 className="text-[15px] font-bold text-[#151515]">Tasks</h4>
-              <button
-                type="button"
-                onClick={onOpenTaskModal}
-                className="h-7 px-3 rounded-full border border-[#dedcd4] bg-white hover:bg-[#f4f3ef] text-[12px] font-semibold text-[#151515] inline-flex items-center gap-1 transition shadow-xs"
-              >
-                <Icon name="plus" size={12} />
-                <span>Add task</span>
-              </button>
+              {can("addTasks") && (
+                <button
+                  type="button"
+                  onClick={onOpenTaskModal}
+                  className="h-7 px-3 rounded-full border border-[#dedcd4] bg-white hover:bg-[#f4f3ef] text-[12px] font-semibold text-[#151515] inline-flex items-center gap-1 transition shadow-xs"
+                >
+                  <Icon name="plus" size={12} />
+                  <span>Add task</span>
+                </button>
+              )}
             </div>
 
             {projectTasks.length === 0 ? (
@@ -868,12 +925,17 @@ export default function OrderDetailView({
                     <li key={t.id || t.taskId} className="py-2.5 flex items-center gap-3">
                       <button
                         type="button"
-                        onClick={() => onToggleTask && onToggleTask(t.id || t.taskId, !isDone)}
+                        disabled={!(can("addTasks") || (myId && (t.assignees || []).includes(myId)))}
+                        onClick={() =>
+                          (can("addTasks") || (myId && (t.assignees || []).includes(myId))) &&
+                          onToggleTask &&
+                          onToggleTask(t.id || t.taskId, !isDone)
+                        }
                         className={`w-6 h-6 rounded-full border flex items-center justify-center transition flex-none ${
                           isDone
                             ? "bg-[#151515] border-[#151515] text-white"
                             : "border-[#dedcd4] hover:border-[#151515] bg-white text-transparent"
-                        }`}
+                        } ${!(can("addTasks") || (myId && (t.assignees || []).includes(myId))) ? "opacity-60 cursor-default" : ""}`}
                         aria-pressed={isDone}
                       >
                         <Icon name="check" size={12} />
@@ -914,10 +976,15 @@ export default function OrderDetailView({
             )}
 
             <p className="text-[12px] text-[#76746d] pt-1">
-              {openTasksCount} open of {projectTasks.length} ·{" "}
-              <Link href="/calendar" className="text-[#151515] underline font-medium hover:text-black">
-                Open calendar
-              </Link>
+              {openTasksCount} open of {projectTasks.length}
+              {tabOk("calendar") && (
+                <>
+                  {" · "}
+                  <Link href="/calendar" className="text-[#151515] underline font-medium hover:text-black">
+                    Open calendar
+                  </Link>
+                </>
+              )}
             </p>
           </div>
 
@@ -925,13 +992,15 @@ export default function OrderDetailView({
           <div className="bg-white rounded-[20px] p-5 shadow-xs border border-[#eae8e0]/60 space-y-3.5">
             <div className="flex items-center justify-between">
               <h4 className="text-[15px] font-bold text-[#151515]">Project details</h4>
-              <button
-                type="button"
-                onClick={onEditOrder}
-                className="text-[12px] font-semibold text-[#151515] underline hover:text-black"
-              >
-                Edit
-              </button>
+              {can("editProject") && (
+                <button
+                  type="button"
+                  onClick={onEditOrder}
+                  className="text-[12px] font-semibold text-[#151515] underline hover:text-black"
+                >
+                  Edit
+                </button>
+              )}
             </div>
 
             {/* Info Key-Values */}
@@ -1065,14 +1134,16 @@ export default function OrderDetailView({
           <div className="bg-white rounded-[20px] p-5 shadow-xs border border-[#eae8e0]/60 space-y-3.5">
             <div className="flex items-center justify-between">
               <h4 className="text-[15px] font-bold text-[#151515]">Activity</h4>
-              <button
-                type="button"
-                onClick={onOpenNoteModal}
-                className="h-7 px-3 rounded-full border border-[#dedcd4] bg-white hover:bg-[#f4f3ef] text-[12px] font-semibold text-[#151515] inline-flex items-center gap-1 transition shadow-xs"
-              >
-                <Icon name="plus" size={12} />
-                <span>Add note</span>
-              </button>
+              {can("notes") && (
+                <button
+                  type="button"
+                  onClick={onOpenNoteModal}
+                  className="h-7 px-3 rounded-full border border-[#dedcd4] bg-white hover:bg-[#f4f3ef] text-[12px] font-semibold text-[#151515] inline-flex items-center gap-1 transition shadow-xs"
+                >
+                  <Icon name="plus" size={12} />
+                  <span>Add note</span>
+                </button>
+              )}
             </div>
 
             {logs.length === 0 ? (
@@ -1125,13 +1196,15 @@ export default function OrderDetailView({
           <div className="bg-white rounded-[20px] p-5 shadow-xs border border-[#eae8e0]/60 space-y-3">
             <div className="flex items-center justify-between">
               <h4 className="text-[15px] font-bold text-[#151515]">Terms &amp; conditions</h4>
-              <button
-                type="button"
-                onClick={onEditOrder}
-                className="text-[12px] font-semibold text-[#151515] underline hover:text-black"
-              >
-                Change
-              </button>
+              {can("editProject") && (
+                <button
+                  type="button"
+                  onClick={onEditOrder}
+                  className="text-[12px] font-semibold text-[#151515] underline hover:text-black"
+                >
+                  Change
+                </button>
+              )}
             </div>
 
             {(!order.tnc || order.tnc.length === 0) && !order.extraTerms ? (
@@ -1177,19 +1250,21 @@ export default function OrderDetailView({
           </div>
 
           {/* 6. MAIN ADMIN DANGER ZONE */}
-          <div className="bg-white rounded-[20px] p-5 shadow-xs border border-[#eae8e0]/60 space-y-3">
-            <h4 className="text-[15px] font-bold text-[#151515]">Main admin</h4>
-            <button
-              type="button"
-              onClick={onDeleteOrder}
-              className="px-4 py-2 rounded-lg bg-[#dc3c3d] text-white hover:bg-red-700 font-semibold text-[13px] transition shadow-xs"
-            >
-              Delete this project
-            </button>
-            <p className="text-[12px] text-[#76746d] leading-relaxed">
-              Only the main admin can delete a project.
-            </p>
-          </div>
+          {(isMain || can("deleteProject")) && (
+            <div className="bg-white rounded-[20px] p-5 shadow-xs border border-[#eae8e0]/60 space-y-3">
+              <h4 className="text-[15px] font-bold text-[#151515]">Main admin</h4>
+              <button
+                type="button"
+                onClick={onDeleteOrder}
+                className="px-4 py-2 rounded-lg bg-[#dc3c3d] text-white hover:bg-red-700 font-semibold text-[13px] transition shadow-xs"
+              >
+                Delete this project
+              </button>
+              <p className="text-[12px] text-[#76746d] leading-relaxed">
+                Only the main admin can delete a project.
+              </p>
+            </div>
+          )}
         </aside>
       </div>
     </div>

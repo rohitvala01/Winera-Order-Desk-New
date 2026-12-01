@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { generateClientUpdate } from "@/lib/helpers";
 
-export function ClientUpdateModal({ order = {}, onLogSent, onClose }) {
+export function ClientUpdateModal({ order = {}, canNotes = true, onLogSent, onClose }) {
   const [text, setText] = useState(() => generateClientUpdate(order));
   const [copied, setCopied] = useState(false);
 
@@ -59,9 +59,11 @@ export function ClientUpdateModal({ order = {}, onLogSent, onClose }) {
           <button type="button" className="btn" onClick={handleCopy}>
             {copied ? "Copied!" : "Copy only"}
           </button>
-          <button type="button" className="btn primary" onClick={handleCopyAndLog}>
-            Copy &amp; log as sent
-          </button>
+          {canNotes && (
+            <button type="button" className="btn primary" onClick={handleCopyAndLog}>
+              Copy &amp; log as sent
+            </button>
+          )}
         </div>
       </div>
     </div>
