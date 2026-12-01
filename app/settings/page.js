@@ -607,17 +607,17 @@ function SettingsPageContent() {
               <ol className="steps3">
                 <li>
                   <span>
-                    Share this page with them as <b>Contributor</b>. The page opens only for accounts it is shared with.
+                    Click <b>+ New user</b> above to create their account with a personal Login ID, password, role, and permissions.
                   </span>
                 </li>
                 <li>
                   <span>
-                    Create their user here: login ID, password, role, and tick the tabs, permissions and steps they need.
+                    Tick the exact <b>tabs, actions, and signing steps</b> they are allowed to access.
                   </span>
                 </li>
                 <li>
                   <span>
-                    Give them the login ID and password. They log in, and can change their password with the <b>Password</b> button on the left.
+                    Share their Login ID and password. They sign in at <b>/login</b>, and can update their password anytime via <b>Password</b> on the left.
                   </span>
                 </li>
               </ol>

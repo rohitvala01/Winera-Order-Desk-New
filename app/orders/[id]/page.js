@@ -348,23 +348,44 @@ export default function OrderDetailPage() {
     }
   };
 
+  // Read file as base64 Data URL
+  const readFileAsDataUrl = (file) =>
+    new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    });
+
   // Handle File Uploads
   const handleUploadFiles = async (stageKey, files) => {
     if (!guardWrite(auth.canSign(stageKey) || auth.can("editProject"), "You don't have permission to upload files.")) return;
     try {
+      const MAX_BYTES = 20 * 1024 * 1024;
       const newFiles = [...(order.files || [])];
+      let addedCount = 0;
+
       for (let i = 0; i < files.length; i++) {
         const file = files[i];
+        if (file.size > MAX_BYTES) {
+          showToast(`${file.name} is larger than 20 MB and was skipped.`);
+          continue;
+        }
+        const dataUrl = await readFileAsDataUrl(file);
         newFiles.push({
-          id: "f" + Math.random().toString(36).slice(2),
-          step: stageKey,
+          fileId: "f" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+          stepKey: stageKey,
           name: file.name,
           size: file.size,
-          type: file.type,
+          fileType: file.type || "application/octet-stream",
+          data: typeof dataUrl === "string" ? dataUrl : "",
           at: new Date().toISOString(),
           by: currentUser.name,
         });
+        addedCount++;
       }
+
+      if (addedCount === 0) return;
 
       const res = await fetch(`/api/orders/${id}`, {
         method: "PATCH",
@@ -374,22 +395,59 @@ export default function OrderDetailPage() {
       const data = await res.json();
       if (data.success) {
         setOrder(data.order);
-        // Add log
         const stageIdx = STAGES.findIndex((x) => x.k === stageKey);
         const stageName = STAGES[stageIdx]?.s || stageKey;
-        await fetch(`/api/orders/${id}/logs`, {
+        const logRes = await fetch(`/api/orders/${id}/logs`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             type: "stage",
-            text: `Uploaded ${files.length} file${files.length === 1 ? "" : "s"} to step ${stageIdx + 1}: ${stageName}`,
+            text: `Uploaded ${addedCount} file${addedCount === 1 ? "" : "s"} to step ${stageIdx + 1}: ${stageName}`,
             by: currentUser.name,
           }),
         });
-        showToast(`${files.length} file${files.length === 1 ? "" : "s"} uploaded.`);
+        const logData = await logRes.json();
+        if (logData.success) setLogs((prev) => [logData.log, ...prev]);
+        showToast(`${addedCount} file${addedCount === 1 ? "" : "s"} uploaded.`);
+      } else {
+        showToast(data.error || "Failed to upload files.");
       }
     } catch {
       showToast("Failed to upload files.");
+    }
+  };
+
+  // Handle Delete File
+  const handleDeleteFile = async (stageKey, fileId) => {
+    if (!guardWrite(auth.canSign(stageKey) || auth.can("editProject"), "You don't have permission to remove files.")) return;
+    try {
+      const target = (order.files || []).find((f) => (f.fileId || f.id) === fileId);
+      const remaining = (order.files || []).filter((f) => (f.fileId || f.id) !== fileId);
+      const res = await fetch(`/api/orders/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ files: remaining }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        setOrder(data.order);
+        if (target) {
+          const logRes = await fetch(`/api/orders/${id}/logs`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              type: "stage",
+              text: `Removed file: ${target.name}`,
+              by: currentUser.name,
+            }),
+          });
+          const logData = await logRes.json();
+          if (logData.success) setLogs((prev) => [logData.log, ...prev]);
+        }
+        showToast("File removed.");
+      }
+    } catch {
+      showToast("Failed to remove file.");
     }
   };
 
@@ -587,6 +645,7 @@ export default function OrderDetailPage() {
             setStepTeamModal({ stageKey })
           }
           onUploadFiles={handleUploadFiles}
+          onDeleteFile={handleDeleteFile}
           onToggleTask={handleToggleTask}
           onDeleteOrder={() =>
             guardWrite(auth.isMain || auth.can("deleteProject"), "Only the main admin can delete a project.") &&

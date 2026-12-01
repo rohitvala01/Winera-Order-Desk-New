@@ -475,7 +475,7 @@ export default function ExportPage() {
       ];
       const rows = filteredTasks.map((t) => {
         const o = t.projectId ? orders.find((ord) => ord.id === t.projectId || ord.orderId === t.projectId) : null;
-        const g = t.step ? STAGES.find((st) => st.k === t.step) : null;
+        const g = (t.stepKey || t.step) ? STAGES.find((st) => st.k === (t.stepKey || t.step)) : null;
         return [
           xd(t.date),
           t.time || "",
@@ -485,10 +485,10 @@ export default function ExportPage() {
           g ? g.s : "",
           (t.assignees || []).map(memberName).join(", "),
           t.done ? "Done" : t.date < today() ? "Overdue" : "Open",
-          t.done ? nm(t.doneBy) : "",
+          t.done ? nm(t.doneBy, members) : "",
           t.done ? fdt(t.doneAt) : "",
           t.note || "",
-          nm(t.createdBy),
+          nm(t.createdBy, members),
         ];
       });
       sheets.push({ name: "Tasks", head, rows });
@@ -510,17 +510,18 @@ export default function ExportPage() {
       const rows = [];
       filteredOrders.forEach((x) => {
         (x.o.files || []).forEach((m) => {
-          const g = STAGES.find((st) => st.k === m.step);
+          const sk = m.stepKey || m.step;
+          const g = STAGES.find((st) => st.k === sk);
           rows.push([
             x.o.orderNo || "",
             (x.o.client || {}).name || "",
             g ? `${STAGES.indexOf(g) + 1}. ${g.s}` : "",
             m.name || "File",
-            m.type || "",
+            m.fileType || m.type || "",
             Math.round((m.size || 0) / 1024),
-            nm(m.by),
+            nm(m.by, members),
             fdt(m.at),
-            m.url || "",
+            m.url || (m.data ? "Embedded" : ""),
           ]);
         });
       });
@@ -628,6 +629,43 @@ export default function ExportPage() {
       const XLSX = await loadXLSX();
       const wb = XLSX.utils.book_new();
 
+      const exportSheets = [...builtSheets];
+
+      // Fetch Activity Logs dynamically on download if selected
+      if (ex.sheets.activity && filteredOrders.length > 0) {
+        const logResponses = await Promise.all(
+          filteredOrders.map((x) =>
+            fetch(`/api/orders/${x.id}/logs`)
+              .then((r) => r.json())
+              .then((d) => ({ x, logs: d.logs || [] }))
+              .catch(() => ({ x, logs: [] }))
+          )
+        );
+        const logRows = [];
+        logResponses.forEach(({ x, logs }) => {
+          logs.forEach((l) => {
+            logRows.push({
+              at: l.at || "",
+              row: [
+                fdt(l.at),
+                x.o.orderNo || "",
+                (x.o.client || {}).name || "",
+                l.type || "note",
+                l.kind ? NOTE_TYPES[l.kind] || l.kind : "",
+                l.text || "",
+                nm(l.by, members),
+              ],
+            });
+          });
+        });
+        logRows.sort((a, b) => String(b.at).localeCompare(String(a.at)));
+        exportSheets.push({
+          name: "Activity log",
+          head: ["When", "Order no.", "Client", "Type", "Kind", "Details", "By"],
+          rows: logRows.map((r) => r.row),
+        });
+      }
+
       // Report Info Sheet
       const statusLabel =
         { all: "All", open: "Open", od: "Delayed", hold: "On hold", fin: "Handed over", can: "Cancelled" }[
@@ -648,14 +686,14 @@ export default function ExportPage() {
         ["Search", ex.q || "—"],
         [],
         ["Sheet", "Rows"],
-      ].concat(builtSheets.map((s) => [s.name, s.rows.length]));
+      ].concat(exportSheets.map((s) => [s.name, s.rows.length]));
 
       const wi = XLSX.utils.aoa_to_sheet(info);
       wi["!cols"] = [{ wch: 18 }, { wch: 42 }];
       XLSX.utils.book_append_sheet(wb, wi, "Report info");
 
       // Append each data sheet
-      builtSheets.forEach((s) => {
+      exportSheets.forEach((s) => {
         const EPOCH = Date.UTC(1899, 11, 30);
         const dcells = [];
         const rows = s.rows.map((r, ri) =>

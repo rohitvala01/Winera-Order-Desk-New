@@ -46,6 +46,10 @@ const TaskSchema = new mongoose.Schema(
       type: String,
       default: "",
     },
+    doneBy: {
+      type: String,
+      default: "",
+    },
     createdBy: {
       type: String,
       default: "",

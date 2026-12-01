@@ -42,6 +42,7 @@ export default function OrderDetailView({
   onOpenTeamModal,
   onOpenStepTeamModal,
   onUploadFiles,
+  onDeleteFile,
   onToggleTask,
   onDeleteOrder,
 }) {
@@ -376,10 +377,10 @@ export default function OrderDetailView({
               const stepMemberIds = ((order.stepTeam || {})[g.k] || []).filter((id) => members[id]);
 
               // Step tasks
-              const stepTasks = projectTasks.filter((t) => t.step === g.k);
+              const stepTasks = projectTasks.filter((t) => (t.stepKey || t.step) === g.k);
 
               // Step files
-              const stepFiles = (order.files || []).filter((f) => f.step === g.k);
+              const stepFiles = (order.files || []).filter((f) => (f.stepKey || f.step) === g.k);
 
               // Custom fields kv
               const fieldKeys = g.f || [];
@@ -550,8 +551,60 @@ export default function OrderDetailView({
                             </div>
                             {(canSign(g.k) || can("editProject")) && (
                               <p className="text-[12px] text-[#151515]/65 leading-relaxed">
-                                Drop files here or press Upload. Photos are saved as JPG (PNG/WEBP are converted), videos MP4, documents PDF. Up to 20 MB each.
+                                Drop files here or press Upload. Photos, videos and PDFs up to 20 MB each.
                               </p>
+                            )}
+                            {stepFiles.length > 0 && (
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+                                {stepFiles.map((f) => {
+                                  const fid = f.fileId || f.id;
+                                  const isImg = (f.fileType || f.type || "").startsWith("image/") && f.data;
+                                  const sizeKb = Math.max(1, Math.round((f.size || 0) / 1024));
+                                  return (
+                                    <div
+                                      key={fid}
+                                      className="flex items-center gap-2.5 bg-white/85 rounded-xl p-2 border border-black/10 text-xs"
+                                    >
+                                      {isImg ? (
+                                        <img
+                                          src={f.data}
+                                          alt={f.name}
+                                          className="w-9 h-9 rounded-lg object-cover shrink-0 border border-black/10"
+                                        />
+                                      ) : (
+                                        <span className="w-9 h-9 rounded-lg bg-[#f4f3ef] text-[#151515] font-mono text-[10px] font-bold grid place-items-center shrink-0">
+                                          DOC
+                                        </span>
+                                      )}
+                                      <div className="min-w-0 flex-1">
+                                        <b className="block truncate text-[#151515]">{f.name}</b>
+                                        <span className="text-[11px] text-[#76746d]">
+                                          {sizeKb} KB · {nm(f.by, members)}
+                                        </span>
+                                      </div>
+                                      {f.data && (
+                                        <a
+                                          href={f.data}
+                                          download={f.name}
+                                          className="px-2 py-1 rounded-full bg-[#151515] text-white text-[10.5px] font-semibold shrink-0 hover:bg-black"
+                                        >
+                                          Download
+                                        </a>
+                                      )}
+                                      {(canSign(g.k) || can("editProject")) && onDeleteFile && (
+                                        <button
+                                          type="button"
+                                          title="Remove file"
+                                          onClick={() => onDeleteFile(g.k, fid)}
+                                          className="w-6 h-6 rounded-full text-rose-600 hover:bg-rose-50 grid place-items-center shrink-0 font-bold"
+                                        >
+                                          ✕
+                                        </button>
+                                      )}
+                                    </div>
+                                  );
+                                })}
+                              </div>
                             )}
                           </div>
                         )}
@@ -674,9 +727,53 @@ export default function OrderDetailView({
                         {/* Signed Stamp */}
                         <div className="pt-1">
                           <span className="inline-flex items-center gap-1.5 border border-dashed border-[#0aac23] text-[#0aac23] bg-[#e8f7ea] font-mono text-[12px] px-3 py-1 rounded-[10px] font-semibold">
-                            <b>✓ SIGNED</b> {nm(d.by)} · {fdt(d.at)}
+                            <b>✓ SIGNED</b> {nm(d.by, members)} · {fdt(d.at)}
                           </span>
                         </div>
+
+                        {/* Uploaded Files on Signed Step */}
+                        {stepFiles.length > 0 && (
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+                            {stepFiles.map((f) => {
+                              const fid = f.fileId || f.id;
+                              const isImg = (f.fileType || f.type || "").startsWith("image/") && f.data;
+                              const sizeKb = Math.max(1, Math.round((f.size || 0) / 1024));
+                              return (
+                                <div
+                                  key={fid}
+                                  className="flex items-center gap-2.5 bg-[#faf9f6] rounded-xl p-2 border border-[#eae8e0] text-xs"
+                                >
+                                  {isImg ? (
+                                    <img
+                                      src={f.data}
+                                      alt={f.name}
+                                      className="w-9 h-9 rounded-lg object-cover shrink-0 border border-black/10"
+                                    />
+                                  ) : (
+                                    <span className="w-9 h-9 rounded-lg bg-[#eae8e0] text-[#151515] font-mono text-[10px] font-bold grid place-items-center shrink-0">
+                                      DOC
+                                    </span>
+                                  )}
+                                  <div className="min-w-0 flex-1">
+                                    <b className="block truncate text-[#151515]">{f.name}</b>
+                                    <span className="text-[11px] text-[#76746d]">
+                                      {sizeKb} KB · {nm(f.by, members)}
+                                    </span>
+                                  </div>
+                                  {f.data && (
+                                    <a
+                                      href={f.data}
+                                      download={f.name}
+                                      className="px-2 py-1 rounded-full bg-[#151515] text-white text-[10.5px] font-semibold shrink-0 hover:bg-black"
+                                    >
+                                      Download
+                                    </a>
+                                  )}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
 
                         {/* Action buttons: Edit details & Reopen */}
                         {(canSign(g.k) || can("editProject") || can("reopen")) && (
