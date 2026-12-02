@@ -2,12 +2,17 @@
 
 import { useState, useEffect, useCallback, useMemo, Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
+import dynamic from "next/dynamic";
 import Shell from "@/components/Shell";
 import Icon from "@/components/Icon";
-import MemberModal from "@/components/modals/MemberModal";
-import ConfirmModal from "@/components/modals/ConfirmModal";
-import { TncModal, CompanyModal, DefaultPlanModal } from "@/components/modals/TncModal";
+import { SettingsSkeleton } from "@/components/Skeletons";
 import Toast from "@/components/Toast";
+
+const MemberModal = dynamic(() => import("@/components/modals/MemberModal"), { ssr: false });
+const ConfirmModal = dynamic(() => import("@/components/modals/ConfirmModal"), { ssr: false });
+const TncModal = dynamic(() => import("@/components/modals/TncModal").then((m) => m.TncModal), { ssr: false });
+const CompanyModal = dynamic(() => import("@/components/modals/TncModal").then((m) => m.CompanyModal), { ssr: false });
+const DefaultPlanModal = dynamic(() => import("@/components/modals/TncModal").then((m) => m.DefaultPlanModal), { ssr: false });
 import { STAGES, ROLES, PRODUCTS, PL } from "@/lib/constants";
 import { initials, hue, pad, dayz, ago } from "@/lib/helpers";
 import { useAuth, getFirstAllowedRoute, saveStoredUser } from "@/lib/auth";
@@ -399,6 +404,14 @@ function SettingsPageContent() {
   const totalDays = planDays.reduce((a, b) => a + Number(b || 0), 0);
   const co = config?.company || {};
 
+  if (loading) {
+    return (
+      <Shell auth={auth} requiredTab="settings" currentUser={currentUser}>
+        <SettingsSkeleton />
+      </Shell>
+    );
+  }
+
   return (
     <Shell auth={auth} requiredTab="settings" currentUser={currentUser}>
       {toast.visible && <Toast message={toast.message} onClose={() => setToast({ visible: false })} />}
@@ -593,7 +606,7 @@ function SettingsPageContent() {
                           : "No signing steps";
                       const contact = [m.phone, m.email].filter(Boolean).join(" · ");
 
-                      return (
+  return (
                         <tr
                           key={m.id || m.memberId}
                           className={m.active === false ? "is-off" : ""}
@@ -840,7 +853,7 @@ function SettingsPageContent() {
                   ? "All projects"
                   : (sec.products || []).map((p) => PL[p] || p).join(", ") || "Add manually";
 
-              return (
+  return (
                 <article key={sec.key || i} className="tsec">
                   <header>
                     <div>

@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { getFirstAllowedRoute } from "@/lib/auth";
+import { WorkspaceSkeleton } from "@/components/Skeletons";
 
 export default function Home() {
   const router = useRouter();
@@ -21,14 +22,5 @@ export default function Home() {
     router.replace("/login");
   }, [router]);
 
-  return (
-    <div className="min-h-screen bg-[#fcfbf9] flex items-center justify-center">
-      <div className="animate-pulse flex items-center gap-2 text-slate-400 font-semibold text-sm">
-        <span className="w-6 h-6 rounded-full bg-slate-900 text-white flex items-center justify-center text-xs font-bold">
-          W
-        </span>
-        Loading Winera Order Desk...
-      </div>
-    </div>
-  );
+  return <WorkspaceSkeleton />;
 }

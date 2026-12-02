@@ -2,10 +2,12 @@
 
 import { useState, useEffect, useCallback, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import dynamic from "next/dynamic";
 import Shell from "@/components/Shell";
 import OrdersView from "@/components/OrdersView";
-import OrderModal from "@/components/modals/OrderModal";
+import { OrdersSkeleton } from "@/components/Skeletons";
 import Toast from "@/components/Toast";
+const OrderModal = dynamic(() => import("@/components/modals/OrderModal"), { ssr: false });
 import { useAuth } from "@/lib/auth";
 import { stateOf } from "@/lib/helpers";
 
@@ -132,10 +134,7 @@ function OrdersPageContent() {
   if (loading) {
     return (
       <Shell auth={auth} requiredTab="projects" currentUser={currentUser}>
-        <div className="gate">
-          <h1>Loading projects…</h1>
-          <p>Connecting to database.</p>
-        </div>
+        <OrdersSkeleton />
       </Shell>
     );
   }

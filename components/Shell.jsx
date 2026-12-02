@@ -14,7 +14,9 @@ import {
   isAdminUser,
   getFirstAllowedRoute,
 } from "@/lib/auth";
-import ChpwModal from "./modals/ChpwModal";
+import dynamic from "next/dynamic";
+import { WorkspaceSkeleton } from "./Skeletons";
+const ChpwModal = dynamic(() => import("./modals/ChpwModal"), { ssr: false });
 
 export default function Shell({
   auth: propAuth,
@@ -128,16 +130,7 @@ export default function Shell({
   };
 
   if (!auth.authReady || !user) {
-    return (
-      <div className="min-h-screen bg-[#fcfbf9] flex items-center justify-center">
-        <div className="animate-pulse flex items-center gap-2 text-slate-400 font-semibold text-sm">
-          <span className="w-6 h-6 rounded-full bg-slate-900 text-white flex items-center justify-center text-xs font-bold">
-            W
-          </span>
-          Loading workspace...
-        </div>
-      </div>
-    );
+    return <WorkspaceSkeleton />;
   }
 
   const roleLabel =
