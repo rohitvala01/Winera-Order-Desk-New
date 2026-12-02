@@ -18,7 +18,6 @@
 *.pem
 
 # local env files
-.env.local
 .env*.local
 .vercel
 
@@ -28,3 +27,4 @@ next-env.d.ts
 
 # local database backups
 /backups/
+config.bat

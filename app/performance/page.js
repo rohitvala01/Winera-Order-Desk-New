@@ -4,6 +4,7 @@ import { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import Shell from "@/components/Shell";
 import PerfView from "@/components/PerfView";
+import { PerformanceSkeleton } from "@/components/Skeletons";
 import { useAuth } from "@/lib/auth";
 
 export default function PerformancePage() {
@@ -39,16 +40,20 @@ export default function PerformancePage() {
 
   return (
     <Shell auth={auth} requiredTab="performance" currentUser={currentUser}>
-      <PerfView
-        orders={visibleOrders}
-        members={members}
-        config={config}
-        onSelectStage={(stageIdx) => {
-          if (auth.tabOk("projects")) {
-            router.push(`/projects?stage=${stageIdx}`);
-          }
-        }}
-      />
+      {loading ? (
+        <PerformanceSkeleton />
+      ) : (
+        <PerfView
+          orders={visibleOrders}
+          members={members}
+          config={config}
+          onSelectStage={(stageIdx) => {
+            if (auth.tabOk("projects")) {
+              router.push(`/projects?stage=${stageIdx}`);
+            }
+          }}
+        />
+      )}
     </Shell>
   );
 }

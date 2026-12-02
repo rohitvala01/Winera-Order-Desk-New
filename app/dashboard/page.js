@@ -3,11 +3,14 @@
 import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import dynamic from "next/dynamic";
 import Shell from "@/components/Shell";
 import Icon from "@/components/Icon";
-import OrderModal from "@/components/modals/OrderModal";
-import TaskModal from "@/components/modals/TaskModal";
+import { DashboardSkeleton } from "@/components/Skeletons";
 import Toast from "@/components/Toast";
+
+const OrderModal = dynamic(() => import("@/components/modals/OrderModal"), { ssr: false });
+const TaskModal = dynamic(() => import("@/components/modals/TaskModal"), { ssr: false });
 import { useAuth } from "@/lib/auth";
 import { STAGES, TEAMS, DOW_FULL, MONTHS, PRODUCTS } from "@/lib/constants";
 import {
@@ -278,6 +281,14 @@ export default function DashboardPage() {
     }
   };
 
+  if (loading) {
+    return (
+      <Shell auth={auth} requiredTab="dashboard" currentUser={currentUser}>
+        <DashboardSkeleton />
+      </Shell>
+    );
+  }
+
   return (
     <>
       <Shell
@@ -437,7 +448,7 @@ export default function DashboardPage() {
                     ? "bg-[#f3c7ee] hover:bg-[#efbfee]"
                     : "bg-[#ecdb26] hover:bg-[#e4d31e]";
 
-                  return (
+  return (
                     <Link
                       key={g.x.id}
                       href={`/projects/${g.x.id}`}
@@ -488,7 +499,7 @@ export default function DashboardPage() {
                   const cnt = countsByStep[i];
                   const barWidth = cnt > 0 ? `${Math.round((cnt / maxStepCount) * 100)}%` : "0%";
 
-                  return (
+  return (
                     <Link
                       key={g.k}
                       href={`/projects?stage=${i}`}
@@ -533,7 +544,7 @@ export default function DashboardPage() {
                   const hasData = row.pct != null;
                   const barWidth = hasData ? `${row.pct}%` : "0%";
 
-                  return (
+  return (
                     <div
                       key={row.team}
                       className="flex items-center gap-3 py-1 px-1.5 text-xs font-medium"
@@ -598,7 +609,7 @@ export default function DashboardPage() {
                           const isOverdue = d.r.status === "overdue";
                           const isToday = d.r.status === "today";
 
-                          return (
+  return (
                             <tr
                               key={d.x.id}
                               onClick={() => router.push(`/projects/${d.x.id}`)}
@@ -695,7 +706,7 @@ export default function DashboardPage() {
                           ? `Past target date ${fd(x.o.handoverBy)}`
                           : "Past target date";
 
-                      return (
+  return (
                         <Link
                           key={x.id}
                           href={`/projects/${x.id}`}
@@ -745,7 +756,7 @@ export default function DashboardPage() {
                     const heightA = `${Math.round((mo.a / maxMonthVal) * 100)}%`;
                     const heightB = `${Math.round((mo.b / maxMonthVal) * 100)}%`;
 
-                    return (
+  return (
                       <div
                         key={mo.k}
                         className="flex-1 h-full flex justify-center items-end gap-1.5 group"
@@ -809,7 +820,7 @@ export default function DashboardPage() {
                       const widthPct = `${Math.round(
                         (r.v / maxProductVal) * 100
                       )}%`;
-                      return (
+  return (
                         <div
                           key={r.p.k}
                           className="flex items-center gap-3 text-xs font-medium py-1"

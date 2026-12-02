@@ -3,6 +3,7 @@
 import { useState, useEffect, useMemo, useCallback } from "react";
 import Shell from "@/components/Shell";
 import Icon from "@/components/Icon";
+import { ExportSkeleton } from "@/components/Skeletons";
 import Toast from "@/components/Toast";
 import LuxuryDropdown from "@/components/LuxuryDropdown";
 import { useAuth } from "@/lib/auth";
@@ -752,6 +753,14 @@ export default function ExportPage() {
   };
 
   const previewSheet = builtSheets[0];
+
+  if (loading) {
+    return (
+      <Shell auth={auth} requiredTab="export" currentUser={currentUser}>
+        <ExportSkeleton />
+      </Shell>
+    );
+  }
 
   return (
     <Shell auth={auth} requiredTab="export" currentUser={currentUser}>

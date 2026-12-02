@@ -2,19 +2,23 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { useParams, useRouter } from "next/navigation";
+import dynamic from "next/dynamic";
 import Shell from "@/components/Shell";
 import OrderDetailView from "@/components/OrderDetailView";
-import OrderModal from "@/components/modals/OrderModal";
-import StageModal from "@/components/modals/StageModal";
-import { NaModal, ReopenModal } from "@/components/modals/NaModal";
-import TimelineModal from "@/components/modals/TimelineModal";
-import { NoteModal } from "@/components/modals/PaymentModal";
-import TaskModal from "@/components/modals/TaskModal";
-import ConfirmModal from "@/components/modals/ConfirmModal";
-import { ClientUpdateModal } from "@/components/modals/ClientUpdateModal";
-import { OrderFileModal } from "@/components/modals/OrderFileModal";
-import ProjectTeamModal from "@/components/modals/ProjectTeamModal";
+import { OrderDetailSkeleton } from "@/components/Skeletons";
 import Toast from "@/components/Toast";
+
+const OrderModal = dynamic(() => import("@/components/modals/OrderModal"), { ssr: false });
+const StageModal = dynamic(() => import("@/components/modals/StageModal"), { ssr: false });
+const NaModal = dynamic(() => import("@/components/modals/NaModal").then((m) => m.NaModal), { ssr: false });
+const ReopenModal = dynamic(() => import("@/components/modals/NaModal").then((m) => m.ReopenModal), { ssr: false });
+const TimelineModal = dynamic(() => import("@/components/modals/TimelineModal"), { ssr: false });
+const NoteModal = dynamic(() => import("@/components/modals/PaymentModal").then((m) => m.NoteModal), { ssr: false });
+const TaskModal = dynamic(() => import("@/components/modals/TaskModal"), { ssr: false });
+const ConfirmModal = dynamic(() => import("@/components/modals/ConfirmModal"), { ssr: false });
+const ClientUpdateModal = dynamic(() => import("@/components/modals/ClientUpdateModal").then((m) => m.ClientUpdateModal), { ssr: false });
+const OrderFileModal = dynamic(() => import("@/components/modals/OrderFileModal").then((m) => m.OrderFileModal), { ssr: false });
+const ProjectTeamModal = dynamic(() => import("@/components/modals/ProjectTeamModal"), { ssr: false });
 import { STAGES } from "@/lib/constants";
 import { useAuth } from "@/lib/auth";
 
@@ -557,12 +561,7 @@ export default function OrderDetailPage() {
   if (loading) {
     return (
       <Shell auth={auth} requiredTab="projects" currentUser={currentUser}>
-        <div className="min-h-[60vh] flex items-center justify-center p-6">
-          <div className="text-center space-y-2">
-            <h1 className="text-2xl font-bold text-[#151515]">Loading project…</h1>
-            <p className="text-sm text-[#76746d]">Connecting to database.</p>
-          </div>
-        </div>
+        <OrderDetailSkeleton />
       </Shell>
     );
   }

@@ -3,11 +3,14 @@
 import { useState, useEffect, useCallback, useMemo, Suspense } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import dynamic from "next/dynamic";
 import Shell from "@/components/Shell";
 import Icon from "@/components/Icon";
-import TaskModal from "@/components/modals/TaskModal";
+import { CalendarSkeleton } from "@/components/Skeletons";
 import Toast from "@/components/Toast";
 import LuxuryDropdown from "@/components/LuxuryDropdown";
+
+const TaskModal = dynamic(() => import("@/components/modals/TaskModal"), { ssr: false });
 import { useAuth } from "@/lib/auth";
 import {
   MONTHS,
@@ -405,7 +408,7 @@ function CalendarPageContent() {
   const getProjectName = (pid) => {
     const p = orders.find((o) => (o.id || o.orderId) === pid);
     if (!p) return "";
-    return (p.client && p.client.name) || p.orderNo || pid;
+  return (p.client && p.client.name) || p.orderNo || pid;
   };
 
   const getStepName = (stepKey) => {
@@ -425,6 +428,14 @@ function CalendarPageContent() {
     setEditingTask(taskObj);
     setTaskModal(true);
   };
+
+  if (loading) {
+    return (
+      <Shell auth={auth} requiredTab="calendar" currentUser={currentUser}>
+        <CalendarSkeleton />
+      </Shell>
+    );
+  }
 
   return (
     <>
@@ -623,7 +634,7 @@ function CalendarPageContent() {
                     <ul>
                       {checks.other.slice(0, 4).map((t) => {
                         const isLate = t.date < tdDate;
-                        return (
+  return (
                           <li key={t.taskId || t.id} className={isLate ? "bad" : ""}>
                             <button
                               type="button"
@@ -688,7 +699,7 @@ function CalendarPageContent() {
                     {cell.items.slice(0, 3).map((it, idx) => {
                       if (it.type === "key") {
                         const { kd } = it;
-                        return (
+  return (
                           <Link
                             key={`k-${idx}`}
                             href={`/projects/${kd.orderId}`}
@@ -705,7 +716,7 @@ function CalendarPageContent() {
                         const { task } = it;
                         const isLate = !task.done && task.date < tdDate;
                         const tone = toneFor(task.projectId);
-                        return (
+  return (
                           <button
                             key={task.taskId || task.id}
                             type="button"
@@ -729,7 +740,7 @@ function CalendarPageContent() {
                         const { d } = it;
                         const isBad = d.r.status === "overdue";
                         const stepObj = STAGES[d.r.i];
-                        return (
+  return (
                           <Link
                             key={`d-${idx}`}
                             href={`/projects/${d.orderId}`}
@@ -786,7 +797,7 @@ function CalendarPageContent() {
                       (mid) => members[mid] || { id: mid, name: mid }
                     );
 
-                    return (
+  return (
                       <li
                         key={t.taskId || t.id}
                         className={`trow ${t.done ? "done" : ""}`}
@@ -872,7 +883,7 @@ function CalendarPageContent() {
                     {selDayDues.map((item, idx) => {
                       const isOd = item.r.status === "overdue";
                       const stg = STAGES[item.r.i];
-                      return (
+  return (
                         <li key={idx}>
                           <Link href={`/projects/${item.orderId}`}>
                             <b>
