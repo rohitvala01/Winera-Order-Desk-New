@@ -789,7 +789,7 @@ export default function OrderDetailView({
                             </div>
                             {(canSign(g.k) || can("editProject")) && (
                               <p className="text-[12px] text-[#151515]/65 leading-relaxed">
-                                Drop files here or press Upload. Photos, videos and PDFs up to 20 MB each.
+                                Drop files here or press Upload. Photos, videos and PDFs up to 100 MB each.
                               </p>
                             )}
                             {renderMediaGrid(stepFiles, g.k, true)}

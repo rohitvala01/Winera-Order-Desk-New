@@ -393,14 +393,14 @@ export default function OrderDetailPage() {
   const handleUploadFiles = async (stageKey, files) => {
     if (!guardWrite(auth.canSign(stageKey) || auth.can("editProject"), "You don't have permission to upload files.")) return;
     try {
-      const MAX_BYTES = 20 * 1024 * 1024;
+      const MAX_BYTES = 100 * 1024 * 1024;
       const newFiles = [...(order.files || [])];
       let addedCount = 0;
 
       for (let i = 0; i < files.length; i++) {
         const file = files[i];
         if (file.size > MAX_BYTES) {
-          showToast(`${file.name} is larger than 20 MB and was skipped.`);
+          showToast(`${file.name} is larger than 100 MB and was skipped.`);
           continue;
         }
         const dataUrl = await readFileAsDataUrl(file);
