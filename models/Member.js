@@ -57,6 +57,14 @@ const MemberSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.Mixed,
       default: { demo: "1234" },
     },
+    readNotifIds: {
+      type: [String],
+      default: [],
+    },
+    dismissedNotifIds: {
+      type: [String],
+      default: [],
+    },
   },
   {
     timestamps: true,

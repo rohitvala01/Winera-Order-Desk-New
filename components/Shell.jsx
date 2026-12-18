@@ -155,6 +155,9 @@ export default function Shell({
       if (!res.ok) return;
       const data = await res.json();
       const rawList = Array.isArray(data.notifications) ? data.notifications : [];
+      rawList.forEach((n) => {
+        if (n.read) readIdsRef.current.add(n.id);
+      });
       const list = rawList.filter((n) => !dismissedIdsRef.current.has(n.id));
 
       if (!initializedRef.current) {
@@ -230,11 +233,22 @@ export default function Shell({
     }
   };
 
+  const syncNotifServer = (action, ids) => {
+    const uid = user?.id || user?.memberId;
+    if (!uid || !ids || ids.length === 0) return;
+    fetch("/api/notifications", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ memberId: uid, action, ids }),
+    }).catch(() => {});
+  };
+
   const markOneRead = (id) => {
     if (!readIdsRef.current.has(id)) {
       readIdsRef.current.add(id);
       persistReadIds();
-      setNotifications((prev) => [...prev]);
+      syncNotifServer("read", [id]);
+      setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, read: true } : n)));
       setUnreadCount((c) => Math.max(0, c - 1));
     }
   };
@@ -243,6 +257,7 @@ export default function Shell({
     const wasUnread = !readIdsRef.current.has(id);
     dismissedIdsRef.current.add(id);
     persistDismissedIds();
+    syncNotifServer("delete", [id]);
     setNotifications((prev) => prev.filter((n) => n.id !== id));
     if (wasUnread) {
       setUnreadCount((c) => Math.max(0, c - 1));
@@ -250,16 +265,20 @@ export default function Shell({
   };
 
   const clearAllNotifications = () => {
-    notifications.forEach((n) => dismissedIdsRef.current.add(n.id));
+    const ids = notifications.map((n) => n.id);
+    ids.forEach((id) => dismissedIdsRef.current.add(id));
     persistDismissedIds();
+    syncNotifServer("clear_all", ids);
     setNotifications([]);
     setUnreadCount(0);
   };
 
   const markAllRead = () => {
-    notifications.forEach((n) => readIdsRef.current.add(n.id));
+    const ids = notifications.map((n) => n.id);
+    ids.forEach((id) => readIdsRef.current.add(id));
     persistReadIds();
-    setNotifications((prev) => [...prev]);
+    syncNotifServer("read_all", ids);
+    setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
     setUnreadCount(0);
   };
 
@@ -489,7 +508,7 @@ export default function Shell({
             </button>
 
             {notifOpen && (
-              <div className="absolute right-0 mt-2 w-[340px] max-w-[calc(100vw-24px)] bg-white rounded-2xl shadow-2xl border border-slate-200/90 overflow-hidden z-[70]">
+              <div className="fixed inset-x-3 top-[64px] sm:inset-x-auto sm:top-auto sm:absolute sm:right-0 sm:mt-2 sm:w-[360px] bg-white rounded-2xl shadow-2xl border border-slate-200/90 overflow-hidden z-[70]">
                 <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between gap-2 bg-slate-50/70">
                   <div>
                     <b className="text-[13.5px] font-bold text-slate-900 block leading-tight">

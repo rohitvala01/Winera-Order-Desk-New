@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getOrders, getTasks, getRecentLogs, getMemberById } from "@/lib/storage";
+import { getOrders, getTasks, getRecentLogs, getMemberById, updateMember } from "@/lib/storage";
 import { stateOf, today } from "@/lib/helpers";
 
 export const dynamic = "force-dynamic";
@@ -158,11 +158,48 @@ export async function GET(request) {
 
     notifications.sort((a, b) => String(b.at || "").localeCompare(String(a.at || "")));
 
+    const dismissedSet = new Set(member?.dismissedNotifIds || []);
+    const readSet = new Set(member?.readNotifIds || []);
+
+    const filtered = notifications
+      .filter((n) => !dismissedSet.has(n.id))
+      .slice(0, 40)
+      .map((n) => ({ ...n, read: readSet.has(n.id) }));
+
     return NextResponse.json({
-      notifications: notifications.slice(0, 40),
+      notifications: filtered,
       serverTime: new Date().toISOString(),
     });
   } catch (error) {
     return NextResponse.json({ error: error.message, notifications: [] }, { status: 500 });
+  }
+}
+
+export async function POST(request) {
+  try {
+    const body = await request.json();
+    const { memberId, action, ids = [] } = body || {};
+    if (!memberId || !Array.isArray(ids)) {
+      return NextResponse.json({ error: "Invalid payload" }, { status: 400 });
+    }
+
+    const member = await getMemberById(memberId);
+    if (!member) {
+      return NextResponse.json({ error: "Member not found" }, { status: 404 });
+    }
+
+    if (action === "read" || action === "read_all") {
+      const nextRead = Array.from(new Set([...(member.readNotifIds || []), ...ids])).slice(-300);
+      await updateMember(memberId, { readNotifIds: nextRead });
+    } else if (action === "delete" || action === "clear_all") {
+      const nextDismissed = Array.from(
+        new Set([...(member.dismissedNotifIds || []), ...ids])
+      ).slice(-400);
+      await updateMember(memberId, { dismissedNotifIds: nextDismissed });
+    }
+
+    return NextResponse.json({ success: true });
+  } catch (error) {
+    return NextResponse.json({ error: error.message }, { status: 500 });
   }
 }
