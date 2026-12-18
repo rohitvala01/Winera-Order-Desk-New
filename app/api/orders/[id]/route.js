@@ -29,12 +29,18 @@ export async function PATCH(request, { params }) {
       updatedBy: patch.userId || "u1",
     };
 
-    // If updating stages, merge with existing stages
+    // If updating stages, merge with existing stages (delete keys set to null)
     if (patch.stages) {
-      updatedPatch.stages = {
+      const mergedStages = {
         ...(existing.stages || {}),
         ...patch.stages,
       };
+      for (const key of Object.keys(mergedStages)) {
+        if (mergedStages[key] === null) {
+          delete mergedStages[key];
+        }
+      }
+      updatedPatch.stages = mergedStages;
     }
 
     const updatedOrder = await updateOrder(id, updatedPatch);

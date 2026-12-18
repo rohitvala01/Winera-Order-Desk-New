@@ -13,6 +13,22 @@ import "@/styles/dropdown.css";
 export const metadata = {
   title: "Winera Order Desk",
   description: "One file per order. Every step signed. Winera International Pvt. Ltd.",
+  manifest: "/manifest.json",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "default",
+    title: "Winera",
+  },
+  icons: {
+    icon: "/icons/icon-192.png",
+    apple: "/icons/icon-192.png",
+  },
+};
+
+export const viewport = {
+  themeColor: "#151515",
+  width: "device-width",
+  initialScale: 1,
 };
 
 export default function RootLayout({ children }) {

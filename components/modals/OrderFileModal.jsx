@@ -223,7 +223,7 @@ export function OrderFileModal({ order, logs = [], config, canDownload = true, o
                     )}
                     {c.phone && (
                       <tr className="align-top">
-                        <th className="text-left font-normal text-[#76746d] pb-1.5 pr-2">Phone</th>
+                        <th className="text-left font-normal text-[#76746d] pb-1.5 pr-2">Mobile number</th>
                         <td className="font-semibold text-[#151515] pb-1.5">{c.phone}</td>
                       </tr>
                     )}
@@ -387,7 +387,7 @@ export function OrderFileModal({ order, logs = [], config, canDownload = true, o
                           {g.f
                             .filter((fl) => !(clientCopy && fl.i))
                             .map((fl) => {
-                              const sv = fieldVal(fl, (d.f || {})[fl.k]);
+                              const sv = fieldVal((d.f || {})[fl.k], fl);
                               return sv ? (
                                 <div key={fl.k} className="text-[12px]">
                                   {fl.l}: <b>{sv}</b>

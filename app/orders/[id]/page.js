@@ -220,13 +220,10 @@ export default function OrderDetailPage() {
     if (!guardWrite(auth.can("reopen"), "You don't have permission to reopen steps.")) return;
     const reason = typeof reopenData === "string" ? reopenData : (reopenData?.reason || "Reopened");
     try {
-      const updatedStages = { ...(order.stages || {}) };
-      delete updatedStages[stageKey];
-
       const res = await fetch(`/api/orders/${id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ stages: updatedStages }),
+        body: JSON.stringify({ stages: { [stageKey]: null } }),
       });
       const data = await res.json();
       if (data.success) {
@@ -349,6 +346,37 @@ export default function OrderDetailPage() {
       }
     } catch {
       showToast("Failed to save step team.");
+    }
+  };
+
+  // Save a single stage field (e.g., Step 07 destination: Warehouse vs On site)
+  const handleSaveStageField = async (stageKey, fieldKey, value) => {
+    if (!guardWrite(auth.canSign(stageKey) || auth.can("editProject"), "You don't have permission to update this step.")) return;
+    try {
+      const existingStage = (order.stages || {})[stageKey] || {};
+      const updatedStage = {
+        ...existingStage,
+        f: {
+          ...(existingStage.f || {}),
+          [fieldKey]: value,
+        },
+      };
+      const res = await fetch(`/api/orders/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          stages: { [stageKey]: updatedStage },
+          userId: currentUser.id,
+        }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        setOrder(data.order);
+      } else {
+        showToast(data.error || "Failed to update step.");
+      }
+    } catch {
+      showToast("Failed to update step.");
     }
   };
 
@@ -645,6 +673,7 @@ export default function OrderDetailPage() {
           }
           onUploadFiles={handleUploadFiles}
           onDeleteFile={handleDeleteFile}
+          onSaveStageField={handleSaveStageField}
           onToggleTask={handleToggleTask}
           onDeleteOrder={() =>
             guardWrite(auth.isMain || auth.can("deleteProject"), "Only the main admin can delete a project.") &&

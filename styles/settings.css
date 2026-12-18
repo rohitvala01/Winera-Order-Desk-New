@@ -474,6 +474,10 @@
   color: #ffffff;
 }
 
+.settings-tabs-scroll {
+  display: contents;
+}
+
 /* 2-Column Split Grids */
 .tgrid {
   display: grid;
@@ -489,6 +493,44 @@
 }
 
 @media (max-width: 767px) {
+  .phead {
+    gap: 14px;
+    margin-bottom: 16px;
+  }
+  .phead .vr {
+    display: none;
+  }
+  .settings-tabs-scroll {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    width: 100%;
+    padding-bottom: 2px;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .settings-tabs-scroll::-webkit-scrollbar {
+    display: none;
+  }
+  .settings-tabs-scroll .btn {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+  .phead .stats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+    width: 100%;
+    background: #ffffff;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 12px 14px;
+  }
+  .phead .stat b {
+    font-size: 24px;
+  }
   .ulist-bar {
     padding: 12px 14px;
   }
@@ -506,11 +548,33 @@
     width: 100%;
   }
   .ulist-table tbody tr {
-    padding: 14px 16px;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 12px;
+    padding: 16px;
     border-bottom: 1px solid var(--line2);
   }
   .ulist-table td {
-    padding: 5px 0;
+    padding: 0;
+  }
+  .ulist-table td:nth-child(1) {
+    grid-column: 1 / -1;
+    padding-bottom: 2px;
+  }
+  .ulist-table td:nth-child(2),
+  .ulist-table td:nth-child(3) {
+    background: #faf9f6;
+    border: 1px solid var(--line2);
+    border-radius: 12px;
+    padding: 8px 10px;
+  }
+  .ulist-table td:nth-child(4) {
+    grid-column: 1 / -1;
+    padding: 2px 0;
+  }
+  .ulist-table td:nth-child(5) {
+    grid-column: 1 / -1;
+    padding-top: 4px;
   }
   .u-user-cell,
   .u-login-box,
@@ -519,8 +583,9 @@
   }
   .u-actions {
     justify-content: flex-start;
-    padding-top: 8px;
+    padding-top: 0;
     flex-wrap: wrap;
+    gap: 8px;
   }
   .card {
     border-radius: 20px;

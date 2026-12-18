@@ -576,6 +576,9 @@ svg {
 }
 
 @media (max-width: 767px) {
+  html, body {
+    overflow-x: clip;
+  }
   .top {
     height: 58px;
     padding: 0 12px;
@@ -593,7 +596,7 @@ svg {
   }
   .me .btn { display: none; }
   .body { min-height: calc(100vh - 58px); }
-  .main { padding: 12px 12px 86px 12px; }
+  .main { padding: 12px 12px 86px 12px; min-width: 0; }
   .banner { margin: 8px 12px 0; border-radius: 14px; padding: 8px 12px; font-size: 12.5px; }
 }
 

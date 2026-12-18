@@ -3,6 +3,7 @@
 import { useState, useRef } from "react";
 import Link from "next/link";
 import Icon from "./Icon";
+import LuxuryDropdown from "./LuxuryDropdown";
 import { STAGES, N, PL, PCOLOR, STATE_LABEL, TEAM_COLOR, NOTE_TYPES } from "@/lib/constants";
 import {
   cur,
@@ -43,11 +44,44 @@ export default function OrderDetailView({
   onOpenStepTeamModal,
   onUploadFiles,
   onDeleteFile,
+  onSaveStageField,
   onToggleTask,
   onDeleteOrder,
 }) {
   const fileInputRef = useRef(null);
   const [uploadStepKey, setUploadStepKey] = useState(null);
+  const [viewStepKey, setViewStepKey] = useState(null);
+  const [previewFile, setPreviewFile] = useState(null);
+  const [newVehicle, setNewVehicle] = useState("");
+
+  const openMediaPreview = (file) => {
+    if (!file || !file.data) return;
+    const mime = file.fileType || file.type || "";
+    const nameLower = (file.name || "").toLowerCase();
+    const isPdf = mime === "application/pdf" || nameLower.endsWith(".pdf");
+    if (isPdf && typeof file.data === "string" && file.data.startsWith("data:")) {
+      try {
+        const [header, b64] = file.data.split(",");
+        const binary = atob(b64);
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+        const blob = new Blob([bytes], { type: "application/pdf" });
+        const blobUrl = URL.createObjectURL(blob);
+        setPreviewFile({ ...file, _blobUrl: blobUrl });
+        return;
+      } catch {
+        // fallback to data URL
+      }
+    }
+    setPreviewFile(file);
+  };
+
+  const closeMediaPreview = () => {
+    if (previewFile?._blobUrl) {
+      URL.revokeObjectURL(previewFile._blobUrl);
+    }
+    setPreviewFile(null);
+  };
 
   if (!order) return null;
 
@@ -56,6 +90,10 @@ export default function OrderDetailView({
   const isMain = permissions.isMain !== undefined ? permissions.isMain : true;
   const tabOk = permissions.tabOk || (() => true);
   const myId = currentUser?.id || currentUser?.memberId;
+  const warehouseDest = (order.stages || {}).warehouse?.f?.arrivedAt || "";
+  const isWarehouseOnSite = warehouseDest === "On site";
+  const stepTitleOf = (st) => (st.k === "warehouse" && isWarehouseOnSite ? "Arrived at On Site" : st.t);
+  const stepShortOf = (st) => (st.k === "warehouse" && isWarehouseOnSite ? "At site" : st.s);
 
   const c = order.client || {};
   const s = order.site || {};
@@ -119,8 +157,96 @@ export default function OrderDetailView({
     }
   };
 
+  const renderMediaGrid = (filesList, stageKey, isCurrentCard = false, singleCol = false) => {
+    if (!filesList || filesList.length === 0) return null;
+    return (
+      <div className={`grid ${singleCol ? "grid-cols-1" : "grid-cols-1 sm:grid-cols-2"} gap-2.5 pt-1`}>
+        {filesList.map((f) => {
+          const fid = f.fileId || f.id;
+          const mime = f.fileType || f.type || "";
+          const isImg = mime.startsWith("image/") && f.data;
+          const isVid = mime.startsWith("video/") && f.data;
+          const isPdf = mime === "application/pdf" || (f.name || "").toLowerCase().endsWith(".pdf");
+          const sizeKb = Math.max(1, Math.round((f.size || 0) / 1024));
+          return (
+            <div
+              key={fid}
+              onClick={() => f.data && openMediaPreview(f)}
+              className={`group flex items-center gap-3 rounded-xl p-2 border text-xs transition ${
+                isCurrentCard
+                  ? "bg-white/90 border-black/10 hover:bg-white hover:border-black/25"
+                  : "bg-[#faf9f6] border-[#eae8e0] hover:bg-[#f4f3ef] hover:border-[#d5d2c8]"
+              } ${f.data ? "cursor-pointer" : ""}`}
+            >
+              {isImg ? (
+                <img
+                  src={f.data}
+                  alt={f.name}
+                  className="w-12 h-12 rounded-lg object-cover shrink-0 border border-black/10"
+                />
+              ) : isVid ? (
+                <span className="w-12 h-12 rounded-lg bg-[#151515] text-white font-mono text-[10px] font-bold grid place-items-center shrink-0">
+                  ▶ VID
+                </span>
+              ) : isPdf ? (
+                <span className="w-12 h-12 rounded-lg bg-rose-50 text-rose-700 border border-rose-200 font-mono text-[10px] font-bold grid place-items-center shrink-0">
+                  PDF
+                </span>
+              ) : (
+                <span className="w-12 h-12 rounded-lg bg-[#eae8e0] text-[#151515] font-mono text-[10px] font-bold grid place-items-center shrink-0">
+                  DOC
+                </span>
+              )}
+              <div className="min-w-0 flex-1">
+                <b className="block truncate text-[#151515] group-hover:underline">{f.name}</b>
+                <span className="block truncate text-[11px] text-[#76746d]">
+                  {sizeKb} KB · {nm(f.by, members)}
+                </span>
+              </div>
+              {f.data && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    openMediaPreview(f);
+                  }}
+                  className="px-2.5 py-1 rounded-full border border-[#dedcd4] bg-white text-[#151515] text-[10.5px] font-semibold shrink-0 hover:bg-[#f4f3ef]"
+                >
+                  View
+                </button>
+              )}
+              {f.data && (
+                <a
+                  href={f.data}
+                  download={f.name}
+                  onClick={(e) => e.stopPropagation()}
+                  className="px-2.5 py-1 rounded-full bg-[#151515] text-white text-[10.5px] font-semibold shrink-0 hover:bg-black"
+                >
+                  Download
+                </a>
+              )}
+              {(canSign(stageKey) || can("editProject")) && onDeleteFile && (
+                <button
+                  type="button"
+                  title="Remove file"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onDeleteFile(stageKey, fid);
+                  }}
+                  className="w-6 h-6 rounded-full text-rose-600 hover:bg-rose-50 grid place-items-center shrink-0 font-bold"
+                >
+                  ✕
+                </button>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    );
+  };
+
   return (
-    <div className="w-full space-y-5 text-[#151515]">
+    <div className="w-full min-w-0 space-y-5 text-[#151515]">
       {/* Hidden file input for step attachments */}
       <input
         ref={fileInputRef}
@@ -333,7 +459,7 @@ export default function OrderDetailView({
                       {pad(idx + 1)}
                     </span>
                     <div className="font-bold text-[12.5px] leading-snug mt-1.5 truncate">
-                      {stage.s}
+                      {stepShortOf(stage)}
                     </div>
                   </div>
                   <div className="mt-2.5">
@@ -358,7 +484,7 @@ export default function OrderDetailView({
         {/* ============================================================ */}
         {/* LEFT COLUMN: 10 STEPS                                         */}
         {/* ============================================================ */}
-        <section className="lg:col-span-7 xl:col-span-8 space-y-3">
+        <section className="lg:col-span-7 xl:col-span-8 min-w-0 space-y-3">
           <h2 className="text-[13px] font-bold text-[#76746d] uppercase tracking-wider mb-2">
             Steps · each one signed by the person who did it
           </h2>
@@ -393,9 +519,9 @@ export default function OrderDetailView({
                 return (
                   <article
                     key={g.k}
-                    className={`rounded-[20px] p-5 shadow-xs transition-all ${cardBg}`}
+                    className={`rounded-[18px] sm:rounded-[20px] p-4 sm:p-5 shadow-xs transition-all ${cardBg}`}
                   >
-                    <div className="flex items-start gap-4">
+                    <div className="flex items-start gap-3 sm:gap-4">
                       {/* Step Number Circle */}
                       <div
                         className={`w-9 h-9 rounded-full ${circleBg} font-mono font-bold text-[12.5px] grid place-items-center flex-none shadow-xs`}
@@ -408,7 +534,7 @@ export default function OrderDetailView({
                         {/* Header: Title + Team chip */}
                         <div className="flex items-start justify-between gap-3 flex-wrap">
                           <h3 className="text-[16px] font-bold text-[#151515] leading-tight">
-                            {g.t}
+                            {stepTitleOf(g)}
                           </h3>
                           <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-white/80 text-[#151515]">
                             {g.team}
@@ -445,6 +571,25 @@ export default function OrderDetailView({
                             </span>
                           )}
                         </div>
+
+                        {g.k === "warehouse" && (
+                          <div className="flex items-center gap-2.5 pt-0.5 flex-wrap">
+                            <span className="text-[12px] font-bold text-[#151515]/70">Destination:</span>
+                            <div className="w-44">
+                              <LuxuryDropdown
+                                variant="pill"
+                                value={warehouseDest}
+                                placeholder="Select place"
+                                disabled={!onSaveStageField || !(canSign("warehouse") || can("editProject"))}
+                                onChange={(val) => onSaveStageField && onSaveStageField("warehouse", "arrivedAt", val)}
+                                options={[
+                                  { value: "Warehouse", label: "Warehouse" },
+                                  { value: "On site", label: "On site" },
+                                ]}
+                              />
+                            </div>
+                          </div>
+                        )}
 
                         {/* Step team row */}
                         {(stepMemberIds.length > 0 || can("manageTeam") || canSign(g.k)) && (
@@ -531,6 +676,81 @@ export default function OrderDetailView({
                           </div>
                         )}
 
+                        {/* Vehicles row on Step 08 (In Transit to Customer) */}
+                        {g.k === "dispatch" && (() => {
+                          const rawVeh = (d?.f || {}).vehicles;
+                          const vehList = Array.isArray(rawVeh)
+                            ? rawVeh.filter(Boolean)
+                            : typeof rawVeh === "string" && rawVeh.trim()
+                            ? rawVeh.split(",").map((s) => s.trim()).filter(Boolean)
+                            : [];
+                          const canEditVeh = onSaveStageField && (canSign("dispatch") || can("editProject"));
+                          const addVeh = () => {
+                            const v = newVehicle.trim();
+                            if (!v || !canEditVeh) return;
+                            onSaveStageField("dispatch", "vehicles", [...vehList, v]);
+                            setNewVehicle("");
+                          };
+                          return (
+                            <div className="space-y-1.5 pt-1">
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <span className="text-[12px] font-bold text-[#151515]/70 mr-1">
+                                  Vehicles {vehList.length > 0 && `· ${vehList.length}`}
+                                </span>
+                                {vehList.map((v, vi) => (
+                                  <span
+                                    key={vi}
+                                    className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full bg-white text-[12px] font-semibold text-[#151515] shadow-xs"
+                                  >
+                                    <span>{v}</span>
+                                    {canEditVeh && (
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          onSaveStageField(
+                                            "dispatch",
+                                            "vehicles",
+                                            vehList.filter((_, idx) => idx !== vi)
+                                          )
+                                        }
+                                        className="text-rose-600 hover:text-rose-800 font-bold text-[11px]"
+                                        title="Remove vehicle"
+                                      >
+                                        ✕
+                                      </button>
+                                    )}
+                                  </span>
+                                ))}
+                              </div>
+                              {canEditVeh && (
+                                <div className="flex items-center gap-2 flex-wrap">
+                                  <input
+                                    type="text"
+                                    value={newVehicle}
+                                    onChange={(e) => setNewVehicle(e.target.value)}
+                                    onKeyDown={(e) => {
+                                      if (e.key === "Enter") {
+                                        e.preventDefault();
+                                        addVeh();
+                                      }
+                                    }}
+                                    placeholder="Add vehicle no. (e.g. GJ05AB1234)"
+                                    className="h-7 px-3 rounded-full bg-white border border-black/15 text-[12px] text-[#151515] placeholder:text-[#76746d] focus:outline-none focus:ring-2 focus:ring-black/20 w-full sm:w-56"
+                                  />
+                                  <button
+                                    type="button"
+                                    onClick={addVeh}
+                                    className="h-7 px-3 rounded-full bg-white hover:bg-neutral-50 text-[12px] font-semibold text-[#151515] inline-flex items-center gap-1 transition shadow-xs"
+                                  >
+                                    <Icon name="plus" size={12} />
+                                    <span>Add vehicle</span>
+                                  </button>
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })()}
+
                         {/* Files & photos row */}
                         {(stepFiles.length > 0 || canSign(g.k) || can("editProject")) && (
                           <div className="space-y-1.5 pt-1">
@@ -554,86 +774,45 @@ export default function OrderDetailView({
                                 Drop files here or press Upload. Photos, videos and PDFs up to 20 MB each.
                               </p>
                             )}
-                            {stepFiles.length > 0 && (
-                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
-                                {stepFiles.map((f) => {
-                                  const fid = f.fileId || f.id;
-                                  const isImg = (f.fileType || f.type || "").startsWith("image/") && f.data;
-                                  const sizeKb = Math.max(1, Math.round((f.size || 0) / 1024));
-                                  return (
-                                    <div
-                                      key={fid}
-                                      className="flex items-center gap-2.5 bg-white/85 rounded-xl p-2 border border-black/10 text-xs"
-                                    >
-                                      {isImg ? (
-                                        <img
-                                          src={f.data}
-                                          alt={f.name}
-                                          className="w-9 h-9 rounded-lg object-cover shrink-0 border border-black/10"
-                                        />
-                                      ) : (
-                                        <span className="w-9 h-9 rounded-lg bg-[#f4f3ef] text-[#151515] font-mono text-[10px] font-bold grid place-items-center shrink-0">
-                                          DOC
-                                        </span>
-                                      )}
-                                      <div className="min-w-0 flex-1">
-                                        <b className="block truncate text-[#151515]">{f.name}</b>
-                                        <span className="text-[11px] text-[#76746d]">
-                                          {sizeKb} KB · {nm(f.by, members)}
-                                        </span>
-                                      </div>
-                                      {f.data && (
-                                        <a
-                                          href={f.data}
-                                          download={f.name}
-                                          className="px-2 py-1 rounded-full bg-[#151515] text-white text-[10.5px] font-semibold shrink-0 hover:bg-black"
-                                        >
-                                          Download
-                                        </a>
-                                      )}
-                                      {(canSign(g.k) || can("editProject")) && onDeleteFile && (
-                                        <button
-                                          type="button"
-                                          title="Remove file"
-                                          onClick={() => onDeleteFile(g.k, fid)}
-                                          className="w-6 h-6 rounded-full text-rose-600 hover:bg-rose-50 grid place-items-center shrink-0 font-bold"
-                                        >
-                                          ✕
-                                        </button>
-                                      )}
-                                    </div>
-                                  );
-                                })}
-                              </div>
-                            )}
+                            {renderMediaGrid(stepFiles, g.k, true)}
                           </div>
                         )}
 
                         {/* Actions buttons */}
-                        {canSign(g.k) ? (
-                          <div className="flex items-center gap-2.5 pt-2 flex-wrap">
-                            <button
-                              type="button"
-                              onClick={() => onOpenStageModal(g.k, "sign")}
-                              className="px-5 py-2 rounded-full bg-[#151515] text-white hover:bg-black font-semibold text-[13.5px] inline-flex items-center gap-2 transition shadow-xs"
-                            >
-                              <Icon name="check" size={16} />
-                              <span>Sign &amp; mark done</span>
-                            </button>
+                        <div className="flex items-center gap-2.5 pt-2 flex-wrap">
+                          {canSign(g.k) ? (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => onOpenStageModal(g.k, "sign")}
+                                className="px-5 py-2 rounded-full bg-[#151515] text-white hover:bg-black font-semibold text-[13.5px] inline-flex items-center gap-2 transition shadow-xs"
+                              >
+                                <Icon name="check" size={16} />
+                                <span>Sign &amp; mark done</span>
+                              </button>
 
-                            <button
-                              type="button"
-                              onClick={() => onOpenNaModal(g.k)}
-                              className="px-5 py-2 rounded-full bg-white hover:bg-neutral-50 text-[#151515] font-semibold text-[13.5px] transition shadow-xs border border-transparent"
-                            >
-                              Not applicable
-                            </button>
-                          </div>
-                        ) : (
-                          <p className="text-[12px] font-semibold text-[#151515]/65 pt-1">
-                            Signed by {g.team} team.
-                          </p>
-                        )}
+                              <button
+                                type="button"
+                                onClick={() => onOpenNaModal(g.k)}
+                                className="px-5 py-2 rounded-full bg-white hover:bg-neutral-50 text-[#151515] font-semibold text-[13.5px] transition shadow-xs border border-transparent"
+                              >
+                                Not applicable
+                              </button>
+                            </>
+                          ) : (
+                            <p className="text-[12px] font-semibold text-[#151515]/65">
+                              Signed by {g.team} team.
+                            </p>
+                          )}
+
+                          <button
+                            type="button"
+                            onClick={() => setViewStepKey(g.k)}
+                            className="px-4 py-2 rounded-full bg-white/90 hover:bg-white text-[#151515] font-semibold text-[13px] transition shadow-xs border border-black/10"
+                          >
+                            View
+                          </button>
+                        </div>
                       </div>
                     </div>
                   </article>
@@ -645,9 +824,9 @@ export default function OrderDetailView({
                 return (
                   <article
                     key={g.k}
-                    className="bg-white rounded-[20px] p-5 shadow-xs border border-[#eae8e0]/70 transition-all"
+                    className="bg-white rounded-[18px] sm:rounded-[20px] p-4 sm:p-5 shadow-xs border border-[#eae8e0]/70 transition-all"
                   >
-                    <div className="flex items-start gap-4">
+                    <div className="flex items-start gap-3 sm:gap-4">
                       {/* Step Number Circle: Black for Done */}
                       <div className="w-9 h-9 rounded-full bg-[#151515] text-white font-mono font-bold text-[12.5px] grid place-items-center flex-none">
                         {pad(idx + 1)}
@@ -658,12 +837,31 @@ export default function OrderDetailView({
                         {/* Header: Title + Team chip */}
                         <div className="flex items-start justify-between gap-3 flex-wrap">
                           <h3 className="text-[16px] font-bold text-[#151515] leading-tight">
-                            {g.t}
+                            {stepTitleOf(g)}
                           </h3>
                           <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-[#f4f3ef] text-[#151515]">
                             {g.team}
                           </span>
                         </div>
+
+                        {g.k === "warehouse" && (
+                          <div className="flex items-center gap-2.5 pt-0.5 flex-wrap">
+                            <span className="text-[12px] font-bold text-[#151515]/70">Destination:</span>
+                            <div className="w-44">
+                              <LuxuryDropdown
+                                variant="pill"
+                                value={warehouseDest}
+                                placeholder="Select place"
+                                disabled={!onSaveStageField || !(canSign("warehouse") || can("editProject"))}
+                                onChange={(val) => onSaveStageField && onSaveStageField("warehouse", "arrivedAt", val)}
+                                options={[
+                                  { value: "Warehouse", label: "Warehouse" },
+                                  { value: "On site", label: "On site" },
+                                ]}
+                              />
+                            </div>
+                          </div>
+                        )}
 
                         {/* Step team row */}
                         {stepMemberIds.length > 0 && (
@@ -683,14 +881,14 @@ export default function OrderDetailView({
                         )}
 
                         {/* KV list of signed fields */}
-                        <dl className="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-2 pt-1 text-[13px]">
+                        <dl className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-x-4 gap-y-2 pt-1 text-[13px]">
                           <div>
                             <dt className="text-[12px] text-[#76746d]">{g.dl}</dt>
                             <dd className="font-semibold text-[#151515] mt-0.5">{fd(d.date)}</dd>
                           </div>
                           {fieldKeys.map((fl) => {
                             const val = (d.f || {})[fl.k];
-                            const sv = fieldVal(fl, val);
+                            const sv = fieldVal(val, fl);
                             if (!sv) return null;
                             return (
                               <div key={fl.k}>
@@ -731,73 +929,56 @@ export default function OrderDetailView({
                           </span>
                         </div>
 
-                        {/* Uploaded Files on Signed Step */}
-                        {stepFiles.length > 0 && (
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
-                            {stepFiles.map((f) => {
-                              const fid = f.fileId || f.id;
-                              const isImg = (f.fileType || f.type || "").startsWith("image/") && f.data;
-                              const sizeKb = Math.max(1, Math.round((f.size || 0) / 1024));
-                              return (
-                                <div
-                                  key={fid}
-                                  className="flex items-center gap-2.5 bg-[#faf9f6] rounded-xl p-2 border border-[#eae8e0] text-xs"
+                        {/* Uploaded Files / Media on Signed Step */}
+                        {(stepFiles.length > 0 || canSign(g.k) || can("editProject")) && (
+                          <div className="space-y-1.5 pt-1">
+                            <div className="flex items-center gap-2">
+                              <span className="text-[12px] font-bold text-[#76746d] mr-1">
+                                Files &amp; media {stepFiles.length > 0 && `· ${stepFiles.length}`}
+                              </span>
+                              {(canSign(g.k) || can("editProject")) && (
+                                <button
+                                  type="button"
+                                  onClick={() => triggerUpload(g.k)}
+                                  className="h-7 px-3 rounded-full border border-[#dedcd4] bg-white hover:bg-[#f4f3ef] text-[12px] font-semibold text-[#151515] inline-flex items-center gap-1 transition"
                                 >
-                                  {isImg ? (
-                                    <img
-                                      src={f.data}
-                                      alt={f.name}
-                                      className="w-9 h-9 rounded-lg object-cover shrink-0 border border-black/10"
-                                    />
-                                  ) : (
-                                    <span className="w-9 h-9 rounded-lg bg-[#eae8e0] text-[#151515] font-mono text-[10px] font-bold grid place-items-center shrink-0">
-                                      DOC
-                                    </span>
-                                  )}
-                                  <div className="min-w-0 flex-1">
-                                    <b className="block truncate text-[#151515]">{f.name}</b>
-                                    <span className="text-[11px] text-[#76746d]">
-                                      {sizeKb} KB · {nm(f.by, members)}
-                                    </span>
-                                  </div>
-                                  {f.data && (
-                                    <a
-                                      href={f.data}
-                                      download={f.name}
-                                      className="px-2 py-1 rounded-full bg-[#151515] text-white text-[10.5px] font-semibold shrink-0 hover:bg-black"
-                                    >
-                                      Download
-                                    </a>
-                                  )}
-                                </div>
-                              );
-                            })}
+                                  <Icon name="upload" size={12} />
+                                  <span>Upload</span>
+                                </button>
+                              )}
+                            </div>
+                            {renderMediaGrid(stepFiles, g.k, false)}
                           </div>
                         )}
 
-                        {/* Action buttons: Edit details & Reopen */}
-                        {(canSign(g.k) || can("editProject") || can("reopen")) && (
-                          <div className="flex items-center gap-2 pt-1">
-                            {(canSign(g.k) || can("editProject")) && (
-                              <button
-                                type="button"
-                                onClick={() => onOpenStageModal(g.k, "edit")}
-                                className="px-3 py-1 rounded-full border border-[#dedcd4] bg-white hover:bg-[#f4f3ef] text-[12px] font-semibold text-[#151515] transition"
-                              >
-                                Edit details
-                              </button>
-                            )}
-                            {can("reopen") && (
-                              <button
-                                type="button"
-                                onClick={() => onOpenReopenModal(g.k)}
-                                className="px-3 py-1 rounded-full border border-[#dedcd4] bg-white hover:bg-[#f4f3ef] text-[12px] font-semibold text-[#151515] transition"
-                              >
-                                Reopen step
-                              </button>
-                            )}
-                          </div>
-                        )}
+                        {/* Action buttons: Edit details, Reopen & View */}
+                        <div className="flex items-center gap-2 pt-1 flex-wrap">
+                          {(canSign(g.k) || can("editProject")) && (
+                            <button
+                              type="button"
+                              onClick={() => onOpenStageModal(g.k, "edit")}
+                              className="px-3 py-1 rounded-full border border-[#dedcd4] bg-white hover:bg-[#f4f3ef] text-[12px] font-semibold text-[#151515] transition"
+                            >
+                              Edit details
+                            </button>
+                          )}
+                          {can("reopen") && (
+                            <button
+                              type="button"
+                              onClick={() => onOpenReopenModal(g.k)}
+                              className="px-3 py-1 rounded-full border border-[#dedcd4] bg-white hover:bg-[#f4f3ef] text-[12px] font-semibold text-[#151515] transition"
+                            >
+                              Reopen step
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => setViewStepKey(g.k)}
+                            className="px-3 py-1 rounded-full border border-[#dedcd4] bg-white hover:bg-[#f4f3ef] text-[12px] font-semibold text-[#151515] transition"
+                          >
+                            View
+                          </button>
+                        </div>
                       </div>
                     </div>
                   </article>
@@ -809,16 +990,16 @@ export default function OrderDetailView({
                 return (
                   <article
                     key={g.k}
-                    className="bg-white/80 rounded-[20px] p-5 shadow-xs border border-dashed border-[#dedcd4] transition-all"
+                    className="bg-white/80 rounded-[18px] sm:rounded-[20px] p-4 sm:p-5 shadow-xs border border-dashed border-[#dedcd4] transition-all"
                   >
-                    <div className="flex items-start gap-4">
+                    <div className="flex items-start gap-3 sm:gap-4">
                       <div className="w-9 h-9 rounded-full bg-[#eae8e0] text-[#76746d] font-mono font-bold text-[12.5px] grid place-items-center flex-none">
                         {pad(idx + 1)}
                       </div>
                       <div className="flex-1 min-w-0 space-y-2">
                         <div className="flex items-start justify-between gap-3">
                           <h3 className="text-[16px] font-bold text-[#76746d] line-through">
-                            {g.t}
+                            {stepTitleOf(g)}
                           </h3>
                           <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-[#f4f3ef] text-[#76746d]">
                             N/A
@@ -832,8 +1013,8 @@ export default function OrderDetailView({
                             <b>NOT APPLICABLE</b> {nm(d.by)} · {fdt(d.at)}
                           </span>
                         </div>
-                        {can("reopen") && (
-                          <div className="pt-1">
+                        <div className="flex items-center gap-2 pt-1">
+                          {can("reopen") && (
                             <button
                               type="button"
                               onClick={() => onOpenReopenModal(g.k)}
@@ -841,8 +1022,15 @@ export default function OrderDetailView({
                             >
                               Reopen step
                             </button>
-                          </div>
-                        )}
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => setViewStepKey(g.k)}
+                            className="px-3 py-1 rounded-full border border-[#dedcd4] bg-white hover:bg-[#f4f3ef] text-[12px] font-semibold text-[#151515] transition"
+                          >
+                            View
+                          </button>
+                        </div>
                       </div>
                     </div>
                   </article>
@@ -853,9 +1041,9 @@ export default function OrderDetailView({
               return (
                 <article
                   key={g.k}
-                  className="rounded-[20px] p-5 border border-dashed border-[#dedcd4] bg-transparent transition-all"
+                  className="rounded-[18px] sm:rounded-[20px] p-4 sm:p-5 border border-dashed border-[#dedcd4] bg-transparent transition-all"
                 >
-                  <div className="flex items-start gap-4">
+                  <div className="flex items-start gap-3 sm:gap-4">
                     {/* Grey Number Circle */}
                     <div className="w-9 h-9 rounded-full bg-[#f4f3ef] text-[#76746d] font-mono font-bold text-[12.5px] grid place-items-center flex-none">
                       {pad(idx + 1)}
@@ -865,7 +1053,7 @@ export default function OrderDetailView({
                     <div className="flex-1 min-w-0 space-y-2">
                       <div className="flex items-start justify-between gap-3 flex-wrap">
                         <h3 className="text-[16px] font-bold text-[#76746d] leading-tight">
-                          {g.t}
+                          {stepTitleOf(g)}
                         </h3>
                         <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-[#f4f3ef] text-[#76746d]">
                           {g.team}
@@ -876,6 +1064,25 @@ export default function OrderDetailView({
                       <p className="text-[12.5px] text-[#76746d]">
                         Allowed {dayz(rStep?.days || tl.plan[idx])} · Expected by {fd(rStep?.due)}
                       </p>
+
+                      {g.k === "warehouse" && (
+                        <div className="flex items-center gap-2.5 pt-0.5 flex-wrap">
+                          <span className="text-[12px] font-bold text-[#76746d]">Destination:</span>
+                          <div className="w-44">
+                            <LuxuryDropdown
+                              variant="pill"
+                              value={warehouseDest}
+                              placeholder="Select place"
+                              disabled={!onSaveStageField || !(canSign("warehouse") || can("editProject"))}
+                              onChange={(val) => onSaveStageField && onSaveStageField("warehouse", "arrivedAt", val)}
+                              options={[
+                                { value: "Warehouse", label: "Warehouse" },
+                                { value: "On site", label: "On site" },
+                              ]}
+                            />
+                          </div>
+                        </div>
+                      )}
 
                       {/* Step team */}
                       {(stepMemberIds.length > 0 || can("manageTeam") || canSign(g.k)) && (
@@ -1110,7 +1317,7 @@ export default function OrderDetailView({
               )}
               {c.phone && (
                 <>
-                  <dt className="text-[#76746d]">Phone</dt>
+                  <dt className="text-[#76746d]">Mobile number</dt>
                   <dd className="font-semibold text-[#151515] truncate">{c.phone}</dd>
                 </>
               )}
@@ -1364,6 +1571,385 @@ export default function OrderDetailView({
           )}
         </aside>
       </div>
+
+      {/* ============================================================== */}
+      {/* RIGHT-SIDE STEP DETAIL PANEL                                   */}
+      {/* ============================================================== */}
+      {viewStepKey && (() => {
+        const vIdx = STAGES.findIndex((s) => s.k === viewStepKey);
+        if (vIdx === -1) return null;
+        const vg = STAGES[vIdx];
+        const vd = (order.stages || {})[vg.k] || {};
+        const vDone = vd.st === "done";
+        const vNa = vd.st === "na";
+        const vCur = !vDone && !vNa && vIdx === ci;
+        const vrStep = tl.steps[vIdx];
+        const vLate = vDone && vrStep && vrStep.late > 0;
+        const vOverdue = vCur && vrStep && vrStep.status === "overdue";
+        const vFiles = (order.files || []).filter((f) => (f.stepKey || f.step) === vg.k);
+        const vTasks = projectTasks.filter((t) => (t.stepKey || t.step) === vg.k);
+        const vTeamIds = ((order.stepTeam || {})[vg.k] || []).filter((mid) => members[mid]);
+        const vFieldKeys = vg.f || [];
+
+        return (
+          <div
+            className="fixed inset-0 z-50 flex justify-end bg-black/35 backdrop-blur-[1px]"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setViewStepKey(null);
+            }}
+          >
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label={`Step ${pad(vIdx + 1)} details`}
+              className="w-full max-w-[820px] bg-white h-full shadow-2xl border-l border-[#dedcd4] flex flex-col"
+            >
+              {/* Drawer Header */}
+              <div className="px-4 sm:px-6 py-4 border-b border-[#eae8e0] flex items-start justify-between gap-3 bg-[#faf9f6]">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="font-mono text-[11px] font-bold text-[#76746d]">
+                      STEP {pad(vIdx + 1)} OF {STAGES.length} · {vg.team.toUpperCase()}
+                    </span>
+                    {vDone ? (
+                      vLate ? (
+                        <span className="text-[11px] font-bold bg-[#f3c7ee] text-[#dc3c3d] px-2 py-0.5 rounded-full">
+                          Late by {dayz(vrStep.late)}
+                        </span>
+                      ) : (
+                        <span className="text-[11px] font-bold bg-[#e8f7ea] text-[#0aac23] px-2 py-0.5 rounded-full">
+                          On time
+                        </span>
+                      )
+                    ) : vNa ? (
+                      <span className="text-[11px] font-bold bg-[#eae8e0] text-[#76746d] px-2 py-0.5 rounded-full">
+                        N/A
+                      </span>
+                    ) : vCur ? (
+                      <span
+                        className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
+                          vOverdue ? "bg-[#f3c7ee] text-[#dc3c3d]" : "bg-[#ecdb26] text-[#151515]"
+                        }`}
+                      >
+                        {vOverdue ? `Overdue ${dayz(vrStep.late)}` : "Current step"}
+                      </span>
+                    ) : (
+                      <span className="text-[11px] font-bold bg-[#f4f3ef] text-[#76746d] px-2 py-0.5 rounded-full">
+                        Upcoming
+                      </span>
+                    )}
+                  </div>
+                  <h3 className="text-[18px] font-extrabold text-[#151515] mt-1 leading-snug">
+                    {stepTitleOf(vg)}
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setViewStepKey(null)}
+                  className="w-8 h-8 rounded-full border border-[#dedcd4] bg-white hover:bg-[#f4f3ef] text-[#151515] grid place-items-center shrink-0 font-bold"
+                  aria-label="Close panel"
+                >
+                  ✕
+                </button>
+              </div>
+
+              {/* Drawer Scrollable Body */}
+              <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-4 sm:py-5 space-y-5">
+                {/* Timeline summary */}
+                <div className="rounded-xl bg-[#faf9f6] border border-[#eae8e0] p-3.5 text-[12.5px] text-[#76746d] flex flex-wrap gap-x-4 gap-y-1">
+                  <span>
+                    Allowed: <b className="text-[#151515]">{dayz(vrStep?.days || tl.plan[vIdx])}</b>
+                  </span>
+                  {vrStep?.due && (
+                    <span>
+                      Due: <b className="text-[#151515]">{fd(vrStep.due)}</b>
+                    </span>
+                  )}
+                  {vDone && vd.date && (
+                    <span>
+                      Done: <b className="text-[#151515]">{fd(vd.date)}</b>
+                    </span>
+                  )}
+                </div>
+
+                {/* Step Team */}
+                <div>
+                  <h4 className="text-[12px] font-bold uppercase tracking-wider text-[#76746d] mb-2">
+                    Step team
+                  </h4>
+                  {vTeamIds.length > 0 ? (
+                    <div className="flex flex-wrap gap-2">
+                      {vTeamIds.map((mid) => (
+                        <span
+                          key={mid}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#f4f3ef] text-[12px] font-semibold text-[#151515]"
+                        >
+                          <span
+                            className="w-5 h-5 rounded-full text-[9px] font-bold text-white grid place-items-center"
+                            style={{ backgroundColor: hue(mid) }}
+                          >
+                            {initials(members[mid]?.name || mid)}
+                          </span>
+                          {members[mid]?.name}
+                        </span>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-[12.5px] text-[#76746d]">No team members assigned.</p>
+                  )}
+                </div>
+
+                {/* Step Fields */}
+                <div>
+                  <h4 className="text-[12px] font-bold uppercase tracking-wider text-[#76746d] mb-2">
+                    Step details
+                  </h4>
+                  <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-[#faf9f6] border border-[#eae8e0] rounded-xl p-3.5 text-[13px]">
+                    {vDone && (
+                      <div>
+                        <dt className="text-[11.5px] text-[#76746d]">{vg.dl}</dt>
+                        <dd className="font-semibold text-[#151515] mt-0.5">{fd(vd.date)}</dd>
+                      </div>
+                    )}
+                    {vFieldKeys.map((fl) => {
+                      const val = (vd.f || {})[fl.k];
+                      const sv = fieldVal(val, fl);
+                      return (
+                        <div key={fl.k}>
+                          <dt className="text-[11.5px] text-[#76746d]">{fl.l}</dt>
+                          <dd className="font-semibold text-[#151515] mt-0.5 break-words">
+                            {sv || <span className="text-[#a3a098] font-normal">—</span>}
+                          </dd>
+                        </div>
+                      );
+                    })}
+                  </dl>
+                </div>
+
+                {/* Remarks / Notes */}
+                {vd.note && (
+                  <div>
+                    <h4 className="text-[12px] font-bold uppercase tracking-wider text-[#76746d] mb-2">
+                      Notes
+                    </h4>
+                    <div className="p-3 rounded-xl bg-[#f4f3ef] text-[13px] text-[#151515] leading-relaxed">
+                      {vd.note}
+                    </div>
+                  </div>
+                )}
+
+                {/* Signed / N/A Stamp */}
+                {vDone && (
+                  <div>
+                    <span className="inline-flex items-center gap-1.5 border border-dashed border-[#0aac23] text-[#0aac23] bg-[#e8f7ea] font-mono text-[12px] px-3 py-1 rounded-[10px] font-semibold">
+                      <b>✓ SIGNED</b> {nm(vd.by, members)} · {fdt(vd.at)}
+                    </span>
+                  </div>
+                )}
+                {vNa && (
+                  <div>
+                    <span className="inline-flex items-center gap-1.5 border border-dashed border-[#dedcd4] text-[#76746d] bg-[#f4f3ef] font-mono text-[12px] px-3 py-1 rounded-[10px] font-semibold">
+                      <b>NOT APPLICABLE</b> {nm(vd.by, members)} · {fdt(vd.at)}
+                    </span>
+                  </div>
+                )}
+
+                {/* Media & Files */}
+                <div>
+                  <div className="flex items-center justify-between mb-2">
+                    <h4 className="text-[12px] font-bold uppercase tracking-wider text-[#76746d]">
+                      Media &amp; files ({vFiles.length})
+                    </h4>
+                    {(canSign(vg.k) || can("editProject")) && (
+                      <button
+                        type="button"
+                        onClick={() => triggerUpload(vg.k)}
+                        className="h-7 px-3 rounded-full border border-[#dedcd4] bg-white hover:bg-[#f4f3ef] text-[12px] font-semibold text-[#151515] inline-flex items-center gap-1 transition"
+                      >
+                        <Icon name="upload" size={12} />
+                        <span>Upload</span>
+                      </button>
+                    )}
+                  </div>
+                  {vFiles.length === 0 ? (
+                    <p className="text-[12.5px] text-[#76746d]">No media or files uploaded for this step.</p>
+                  ) : (
+                    renderMediaGrid(vFiles, vg.k, false, true)
+                  )}
+                </div>
+
+                {/* Tasks */}
+                {vTasks.length > 0 && (
+                  <div>
+                    <h4 className="text-[12px] font-bold uppercase tracking-wider text-[#76746d] mb-2">
+                      Tasks ({vTasks.length})
+                    </h4>
+                    <div className="space-y-1.5">
+                      {vTasks.map((t) => (
+                        <div
+                          key={t.id || t.taskId}
+                          className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-[#faf9f6] border border-[#eae8e0] text-[12.5px]"
+                        >
+                          <span className={t.done ? "line-through text-[#76746d]" : "font-medium text-[#151515]"}>
+                            {t.title}
+                          </span>
+                          {t.due && (
+                            <span className="text-[11px] text-[#76746d] shrink-0">{fds(t.due)}</span>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Drawer Footer */}
+              <div className="px-4 sm:px-6 py-3.5 border-t border-[#eae8e0] bg-[#faf9f6] flex items-center justify-end gap-2 flex-wrap">
+                {vDone && (canSign(vg.k) || can("editProject")) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setViewStepKey(null);
+                      onOpenStageModal(vg.k, "edit");
+                    }}
+                    className="px-4 py-1.5 rounded-full border border-[#dedcd4] bg-white hover:bg-[#f4f3ef] text-[12.5px] font-semibold text-[#151515] transition"
+                  >
+                    Edit details
+                  </button>
+                )}
+                {vCur && canSign(vg.k) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setViewStepKey(null);
+                      onOpenStageModal(vg.k, "sign");
+                    }}
+                    className="px-4 py-1.5 rounded-full bg-[#151515] text-white hover:bg-black text-[12.5px] font-semibold transition"
+                  >
+                    Sign &amp; mark done
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setViewStepKey(null)}
+                  className="px-4 py-1.5 rounded-full bg-[#151515] text-white hover:bg-black text-[12.5px] font-semibold transition"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* ============================================================== */}
+      {/* MEDIA PREVIEW LIGHTBOX MODAL                                   */}
+      {/* ============================================================== */}
+      {previewFile && (
+        <div
+          className="fixed inset-0 z-[60] bg-black/75 flex items-center justify-center p-2 sm:p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) closeMediaPreview();
+          }}
+        >
+          <div className="bg-white rounded-2xl max-w-4xl w-full max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
+            <div className="px-4 py-3 sm:px-5 sm:py-3.5 border-b border-[#eae8e0] flex items-center justify-between gap-3 flex-wrap">
+              <div className="min-w-0">
+                <h4 className="font-bold text-[14px] text-[#151515] truncate">{previewFile.name}</h4>
+                <p className="text-[11.5px] text-[#76746d]">
+                  {Math.max(1, Math.round((previewFile.size || 0) / 1024))} KB · {nm(previewFile.by, members)}
+                </p>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                {previewFile.data && (
+                  <a
+                    href={previewFile.data}
+                    download={previewFile.name}
+                    className="px-3.5 py-1.5 rounded-full bg-[#151515] text-white text-[12px] font-semibold hover:bg-black"
+                  >
+                    Download
+                  </a>
+                )}
+                <button
+                  type="button"
+                  onClick={closeMediaPreview}
+                  className="w-8 h-8 rounded-full border border-[#dedcd4] hover:bg-[#f4f3ef] text-[#151515] grid place-items-center font-bold"
+                  aria-label="Close preview"
+                >
+                  ✕
+                </button>
+              </div>
+            </div>
+            <div className="p-4 bg-[#f4f3ef] flex-1 overflow-auto flex items-center justify-center">
+              {(() => {
+                const mime = previewFile.fileType || previewFile.type || "";
+                const nameLower = (previewFile.name || "").toLowerCase();
+                const isImg =
+                  mime.startsWith("image/") ||
+                  /\.(png|jpe?g|gif|webp|svg|bmp)$/i.test(nameLower);
+                const isVid =
+                  mime.startsWith("video/") ||
+                  /\.(mp4|webm|mov|m4v|ogg)$/i.test(nameLower);
+                const isAudio =
+                  mime.startsWith("audio/") ||
+                  /\.(mp3|wav|m4a|aac)$/i.test(nameLower);
+                const isPdf =
+                  mime === "application/pdf" || nameLower.endsWith(".pdf");
+
+                if (isImg && previewFile.data) {
+                  return (
+                    <img
+                      src={previewFile.data}
+                      alt={previewFile.name}
+                      className="max-h-[72vh] max-w-full rounded-xl object-contain"
+                    />
+                  );
+                }
+                if (isVid && previewFile.data) {
+                  return (
+                    <video
+                      src={previewFile.data}
+                      controls
+                      autoPlay
+                      className="max-h-[72vh] max-w-full rounded-xl"
+                    />
+                  );
+                }
+                if (isAudio && previewFile.data) {
+                  return (
+                    <audio src={previewFile.data} controls autoPlay className="w-full max-w-md" />
+                  );
+                }
+                if (isPdf && (previewFile._blobUrl || previewFile.data)) {
+                  return (
+                    <iframe
+                      src={previewFile._blobUrl || previewFile.data}
+                      title={previewFile.name}
+                      className="w-full h-[72vh] rounded-xl bg-white"
+                    />
+                  );
+                }
+                return (
+                  <div className="text-center py-10 space-y-3">
+                    <p className="text-sm font-semibold text-[#151515]">
+                      Preview not available for this file type.
+                    </p>
+                    {previewFile.data && (
+                      <a
+                        href={previewFile.data}
+                        download={previewFile.name}
+                        className="inline-block px-4 py-2 rounded-full bg-[#151515] text-white text-xs font-semibold hover:bg-black"
+                      >
+                        Download {previewFile.name}
+                      </a>
+                    )}
+                  </div>
+                );
+              })()}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -528,44 +528,48 @@ function CalendarPageContent() {
 
                 <span className="vr" />
 
-                {/* Month navigation controls */}
-                <button
-                  type="button"
-                  className="circ"
-                  onClick={prevMonth}
-                  aria-label="Previous month"
-                  title="Previous month"
-                >
-                  <Icon name="back" size={17} />
-                </button>
-                <button
-                  type="button"
-                  className="px-4 py-2 rounded-full border border-[#e5e4de] bg-white text-[13px] font-semibold text-[#151515] hover:bg-[#f4f3ef] transition-colors"
-                  onClick={goToday}
-                >
-                  Today
-                </button>
-                <button
-                  type="button"
-                  className="circ"
-                  onClick={nextMonth}
-                  aria-label="Next month"
-                  title="Next month"
-                >
-                  <Icon name="next" size={17} />
-                </button>
+                {/* Month navigation + Add task */}
+                <div className="flex items-center gap-2 w-full sm:w-auto justify-between sm:justify-start">
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      className="circ"
+                      onClick={prevMonth}
+                      aria-label="Previous month"
+                      title="Previous month"
+                    >
+                      <Icon name="back" size={17} />
+                    </button>
+                    <button
+                      type="button"
+                      className="px-3.5 sm:px-4 py-1.5 sm:py-2 rounded-full border border-[#e5e4de] bg-white text-[12.5px] sm:text-[13px] font-semibold text-[#151515] hover:bg-[#f4f3ef] transition-colors"
+                      onClick={goToday}
+                    >
+                      Today
+                    </button>
+                    <button
+                      type="button"
+                      className="circ"
+                      onClick={nextMonth}
+                      aria-label="Next month"
+                      title="Next month"
+                    >
+                      <Icon name="next" size={17} />
+                    </button>
+                  </div>
 
-                {/* Add task button */}
-                {auth.can("addTasks") && (
-                  <button
-                    type="button"
-                    className="px-4 py-2 rounded-full bg-[#151515] text-white text-[13px] font-semibold hover:bg-black transition-colors inline-flex items-center gap-1.5"
-                    onClick={() => openAddTask({ date: selectedDate })}
-                  >
-                    <Icon name="plus" size={16} />
-                    <span>Add task</span>
-                  </button>
-                )}
+                  {/* Add task button */}
+                  {auth.can("addTasks") && (
+                    <button
+                      type="button"
+                      className="px-3.5 sm:px-4 py-1.5 sm:py-2 rounded-full bg-[#151515] text-white text-[12.5px] sm:text-[13px] font-semibold hover:bg-black transition-colors inline-flex items-center gap-1.5 whitespace-nowrap"
+                      onClick={() => openAddTask({ date: selectedDate })}
+                    >
+                      <Icon name="plus" size={15} />
+                      <span>Add task</span>
+                    </button>
+                  )}
+                </div>
               </div>
             </div>
 

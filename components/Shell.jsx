@@ -2,10 +2,17 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import Icon from "./Icon";
 import { ROLES } from "@/lib/constants";
 import { initials, hue, stateOf } from "@/lib/helpers";
+import {
+  unlockNotificationAudio,
+  playNotificationSound,
+  triggerNotificationVibration,
+  requestNotificationPermission,
+  showNativeNotification,
+} from "@/lib/notify";
 import {
   useAuth,
   isOrderVisible,
@@ -37,12 +44,275 @@ export default function Shell({
   const [delayedCount, setDelayedCount] = useState(0);
   const [showChpw, setShowChpw] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [deferredPrompt, setDeferredPrompt] = useState(null);
+  const [isInstalled, setIsInstalled] = useState(false);
+  const [showInstallHelp, setShowInstallHelp] = useState(false);
+
+  // Real-time Notifications (sound + vibration + OS/PWA alerts)
+  const [notifications, setNotifications] = useState([]);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [soundEnabled, setSoundEnabled] = useState(true);
+  const [notifPerm, setNotifPerm] = useState("default");
+  const [liveBanner, setLiveBanner] = useState(null);
+  const seenIdsRef = useRef(new Set());
+  const readIdsRef = useRef(new Set());
+  const dismissedIdsRef = useRef(new Set());
+  const initializedRef = useRef(false);
+  const notifRef = useRef(null);
 
   useEffect(() => {
     setMobileMenuOpen(false);
   }, [pathname]);
 
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const standalone =
+      window.matchMedia?.("(display-mode: standalone)").matches ||
+      window.navigator.standalone === true;
+    if (standalone) {
+      setIsInstalled(true);
+      return;
+    }
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("/sw.js").catch(() => {});
+    }
+    const onBeforeInstall = (e) => {
+      e.preventDefault();
+      setDeferredPrompt(e);
+    };
+    const onInstalled = () => {
+      setIsInstalled(true);
+      setDeferredPrompt(null);
+      setShowInstallHelp(false);
+    };
+    window.addEventListener("beforeinstallprompt", onBeforeInstall);
+    window.addEventListener("appinstalled", onInstalled);
+    return () => {
+      window.removeEventListener("beforeinstallprompt", onBeforeInstall);
+      window.removeEventListener("appinstalled", onInstalled);
+    };
+  }, []);
+
+  const handleInstallApp = async () => {
+    if (deferredPrompt) {
+      deferredPrompt.prompt();
+      const { outcome } = await deferredPrompt.userChoice;
+      if (outcome === "accepted") {
+        setIsInstalled(true);
+      }
+      setDeferredPrompt(null);
+      return;
+    }
+    setShowInstallHelp(true);
+  };
+
   const user = auth.user || currentUser;
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      const savedSound = localStorage.getItem("winera_sound_notif");
+      if (savedSound === "0") setSoundEnabled(false);
+      const savedRead = JSON.parse(localStorage.getItem("winera_read_notifs") || "[]");
+      if (Array.isArray(savedRead)) readIdsRef.current = new Set(savedRead);
+      const savedDismissed = JSON.parse(localStorage.getItem("winera_dismissed_notifs") || "[]");
+      if (Array.isArray(savedDismissed)) dismissedIdsRef.current = new Set(savedDismissed);
+    } catch {
+      // ignore
+    }
+    if ("Notification" in window) {
+      setNotifPerm(Notification.permission);
+    } else {
+      setNotifPerm("unsupported");
+    }
+    const unlock = () => unlockNotificationAudio();
+    window.addEventListener("pointerdown", unlock, { passive: true });
+    window.addEventListener("keydown", unlock, { passive: true });
+    return () => {
+      window.removeEventListener("pointerdown", unlock);
+      window.removeEventListener("keydown", unlock);
+    };
+  }, []);
+
+  useEffect(() => {
+    const onDocClick = (e) => {
+      if (notifRef.current && !notifRef.current.contains(e.target)) {
+        setNotifOpen(false);
+      }
+    };
+    if (notifOpen) {
+      document.addEventListener("mousedown", onDocClick);
+    }
+    return () => document.removeEventListener("mousedown", onDocClick);
+  }, [notifOpen]);
+
+  const fetchNotifications = useCallback(async () => {
+    if (!auth.authReady || !user) return;
+    const uid = user.id || user.memberId || "";
+    try {
+      const res = await fetch(`/api/notifications?memberId=${encodeURIComponent(uid)}`);
+      if (!res.ok) return;
+      const data = await res.json();
+      const rawList = Array.isArray(data.notifications) ? data.notifications : [];
+      const list = rawList.filter((n) => !dismissedIdsRef.current.has(n.id));
+
+      if (!initializedRef.current) {
+        list.forEach((n) => seenIdsRef.current.add(n.id));
+        initializedRef.current = true;
+      } else {
+        const fresh = list.filter((n) => !seenIdsRef.current.has(n.id));
+        if (fresh.length > 0) {
+          fresh.forEach((n) => seenIdsRef.current.add(n.id));
+          const latest = fresh[0];
+          const uid = user.id || user.memberId;
+          const fromSelf =
+            latest.by &&
+            ((user.name && latest.by === user.name) || (uid && latest.by === uid));
+          if (!fromSelf || latest.isAlert) {
+            if (soundEnabled) {
+              playNotificationSound(latest.kind);
+              triggerNotificationVibration(latest.kind);
+            }
+            showNativeNotification({
+              title: latest.title,
+              body: latest.body,
+              url: latest.url,
+              tag: latest.id,
+            });
+            setLiveBanner(latest);
+            setTimeout(() => {
+              setLiveBanner((prev) => (prev?.id === latest.id ? null : prev));
+            }, 5000);
+          }
+        }
+      }
+
+      setNotifications(list);
+      const unread = list.filter((n) => !readIdsRef.current.has(n.id)).length;
+      setUnreadCount(unread);
+    } catch {
+      // ignore polling errors
+    }
+  }, [auth.authReady, user?.id, user?.memberId, user?.name, soundEnabled]);
+
+  useEffect(() => {
+    if (!auth.authReady || !user) return;
+    fetchNotifications();
+    const timer = setInterval(fetchNotifications, 10000);
+    const onFocus = () => fetchNotifications();
+    window.addEventListener("focus", onFocus);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("focus", onFocus);
+    };
+  }, [auth.authReady, user?.id, fetchNotifications]);
+
+  const persistReadIds = () => {
+    try {
+      localStorage.setItem(
+        "winera_read_notifs",
+        JSON.stringify(Array.from(readIdsRef.current).slice(-200))
+      );
+    } catch {
+      // ignore
+    }
+  };
+
+  const persistDismissedIds = () => {
+    try {
+      localStorage.setItem(
+        "winera_dismissed_notifs",
+        JSON.stringify(Array.from(dismissedIdsRef.current).slice(-300))
+      );
+    } catch {
+      // ignore
+    }
+  };
+
+  const markOneRead = (id) => {
+    if (!readIdsRef.current.has(id)) {
+      readIdsRef.current.add(id);
+      persistReadIds();
+      setNotifications((prev) => [...prev]);
+      setUnreadCount((c) => Math.max(0, c - 1));
+    }
+  };
+
+  const deleteNotification = (id) => {
+    const wasUnread = !readIdsRef.current.has(id);
+    dismissedIdsRef.current.add(id);
+    persistDismissedIds();
+    setNotifications((prev) => prev.filter((n) => n.id !== id));
+    if (wasUnread) {
+      setUnreadCount((c) => Math.max(0, c - 1));
+    }
+  };
+
+  const clearAllNotifications = () => {
+    notifications.forEach((n) => dismissedIdsRef.current.add(n.id));
+    persistDismissedIds();
+    setNotifications([]);
+    setUnreadCount(0);
+  };
+
+  const markAllRead = () => {
+    notifications.forEach((n) => readIdsRef.current.add(n.id));
+    persistReadIds();
+    setNotifications((prev) => [...prev]);
+    setUnreadCount(0);
+  };
+
+  const toggleSound = () => {
+    const next = !soundEnabled;
+    setSoundEnabled(next);
+    try {
+      localStorage.setItem("winera_sound_notif", next ? "1" : "0");
+    } catch {
+      // ignore
+    }
+    if (next) {
+      unlockNotificationAudio();
+      playNotificationSound("info");
+      triggerNotificationVibration("info");
+    }
+  };
+
+  const handleEnablePhoneAlerts = async () => {
+    unlockNotificationAudio();
+    const perm = await requestNotificationPermission();
+    setNotifPerm(perm);
+    if (perm === "granted") {
+      playNotificationSound("info");
+      triggerNotificationVibration("info");
+      showNativeNotification({
+        title: "Winera Order Desk",
+        body: "Real-time phone alerts with sound & vibration are now enabled!",
+        url: "/dashboard",
+        tag: "winera-enabled",
+      });
+    }
+  };
+
+  const handleTestNotification = () => {
+    unlockNotificationAudio();
+    playNotificationSound("info");
+    triggerNotificationVibration("info");
+    showNativeNotification({
+      title: "Test Notification · Winera",
+      body: "Sound, vibration, and real-time alerts are working!",
+      url: pathname || "/dashboard",
+      tag: `winera-test-${Date.now()}`,
+    });
+    setLiveBanner({
+      id: `test_${Date.now()}`,
+      kind: "ok",
+      title: "Test Notification · Winera",
+      body: "Sound & vibration triggered!",
+      url: pathname || "/dashboard",
+    });
+    setTimeout(() => setLiveBanner(null), 4000);
+  };
   const isPreview = !!auth.isPreview;
   const hasTab = (t) => (user ? checkTabOk(user, t) : false);
   const hasPerm = (p) => (user ? canPerm(user, p) : false);
@@ -172,7 +442,203 @@ export default function Shell({
           </span>
         </Link>
 
-        <nav className="tnav" aria-label="Main Navigation">
+        <div className="flex items-center gap-2 ml-auto">
+          {!isInstalled && (
+            <button
+              type="button"
+              onClick={handleInstallApp}
+              className="inline-flex items-center gap-1.5 h-8 sm:h-9 px-3 sm:px-3.5 rounded-full bg-[#151515] hover:bg-black text-white text-[11.5px] sm:text-xs font-semibold shadow-sm transition-all whitespace-nowrap shrink-0"
+              title="Install Winera Order Desk app"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                width="14"
+                height="14"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M12 3v12" />
+                <path d="m7 10 5 5 5-5" />
+                <path d="M5 21h14" />
+              </svg>
+              <span>Install app</span>
+            </button>
+          )}
+
+          {/* Real-time Notification Bell */}
+          <div className="relative" ref={notifRef}>
+            <button
+              type="button"
+              onClick={() => {
+                unlockNotificationAudio();
+                setNotifOpen((o) => !o);
+              }}
+              aria-label="Notifications"
+              title="Notifications"
+              className="relative w-9 h-9 rounded-full border border-slate-200 bg-white hover:bg-slate-50 flex items-center justify-center text-slate-700 transition-colors"
+            >
+              <Icon name="bell" size={17} />
+              {unreadCount > 0 && (
+                <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center shadow-xs">
+                  {unreadCount > 99 ? "99+" : unreadCount}
+                </span>
+              )}
+            </button>
+
+            {notifOpen && (
+              <div className="absolute right-0 mt-2 w-[340px] max-w-[calc(100vw-24px)] bg-white rounded-2xl shadow-2xl border border-slate-200/90 overflow-hidden z-[70]">
+                <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between gap-2 bg-slate-50/70">
+                  <div>
+                    <b className="text-[13.5px] font-bold text-slate-900 block leading-tight">
+                      Notifications
+                    </b>
+                    <span className="text-[11px] text-slate-500">
+                      Real-time tasks &amp; step updates
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2.5 shrink-0">
+                    {unreadCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={markAllRead}
+                        className="text-[11px] font-semibold text-slate-600 hover:text-slate-950 underline"
+                      >
+                        Mark all read
+                      </button>
+                    )}
+                    {notifications.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={clearAllNotifications}
+                        className="text-[11px] font-semibold text-rose-600 hover:text-rose-700 underline"
+                      >
+                        Clear all
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {/* Sound, Vibration & Permission Controls */}
+                <div className="px-4 py-2.5 border-b border-slate-100 bg-white flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <button
+                    type="button"
+                    onClick={toggleSound}
+                    className={`px-2.5 py-1 rounded-full font-semibold border transition ${
+                      soundEnabled
+                        ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                        : "bg-slate-100 text-slate-500 border-slate-200"
+                    }`}
+                  >
+                    {soundEnabled ? "🔔 Sound & Vibrate: ON" : "🔕 Sound & Vibrate: OFF"}
+                  </button>
+                  {notifPerm !== "granted" && notifPerm !== "unsupported" && (
+                    <button
+                      type="button"
+                      onClick={handleEnablePhoneAlerts}
+                      className="w-full mt-1 py-1.5 px-3 rounded-xl bg-[#151515] hover:bg-black text-white font-semibold text-[11.5px] text-center transition"
+                    >
+                      Enable device push alerts
+                    </button>
+                  )}
+                </div>
+
+                {/* Notification List */}
+                <div className="max-h-[340px] overflow-y-auto divide-y divide-slate-100">
+                  {notifications.length === 0 ? (
+                    <p className="text-xs text-slate-400 text-center py-8">
+                      No notifications yet.
+                    </p>
+                  ) : (
+                    notifications.slice(0, 20).map((n) => {
+                      const isRead = readIdsRef.current.has(n.id);
+                      const dotColor =
+                        n.kind === "bad"
+                          ? "bg-rose-500"
+                          : n.kind === "warn"
+                          ? "bg-amber-500"
+                          : n.kind === "ok"
+                          ? "bg-emerald-500"
+                          : "bg-slate-800";
+                      return (
+                        <div
+                          key={n.id}
+                          onClick={() => {
+                            markOneRead(n.id);
+                            setNotifOpen(false);
+                            router.push(n.url || "/dashboard");
+                          }}
+                          className={`w-full text-left px-4 py-2.5 hover:bg-slate-50 transition flex items-start gap-2.5 cursor-pointer ${
+                            isRead ? "bg-white opacity-65" : "bg-amber-50/45"
+                          }`}
+                        >
+                          <span
+                            className={`w-2 h-2 rounded-full mt-1.5 shrink-0 ${
+                              isRead ? "bg-slate-300" : dotColor
+                            }`}
+                          />
+                          <div className="min-w-0 flex-1">
+                            <b
+                              className={`block text-[12px] truncate ${
+                                isRead ? "font-semibold text-slate-600" : "font-bold text-slate-950"
+                              }`}
+                            >
+                              {n.title}
+                            </b>
+                            <span className="block text-[11.5px] text-slate-600 line-clamp-2">
+                              {n.body}
+                            </span>
+                            {n.by && (
+                              <span className="block text-[10.5px] text-slate-400 mt-0.5">
+                                By {n.by}
+                              </span>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-1 shrink-0 pt-0.5">
+                            {!isRead && (
+                              <button
+                                type="button"
+                                title="Mark as read"
+                                aria-label="Mark as read"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  markOneRead(n.id);
+                                }}
+                                className="w-6 h-6 rounded-full hover:bg-emerald-50 text-emerald-600 grid place-items-center text-[11px] font-bold"
+                              >
+                                ✓
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              title="Delete notification"
+                              aria-label="Delete notification"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                deleteNotification(n.id);
+                              }}
+                              className="w-6 h-6 rounded-full hover:bg-rose-50 text-slate-400 hover:text-rose-600 grid place-items-center text-[11px] font-bold"
+                            >
+                              ✕
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+
+        <nav
+          className="tnav"
+          aria-label="Main Navigation"
+          style={{ marginLeft: 8 }}
+        >
           {navLinks.map((n) => (
             <Link
               key={n.id}
@@ -185,7 +651,7 @@ export default function Shell({
           ))}
         </nav>
 
-        <div className="me">
+        <div className="me" style={{ marginLeft: 0 }}>
           <span
             className="av"
             style={{
@@ -714,6 +1180,39 @@ export default function Shell({
         </div>
       )}
 
+      {/* Live Real-Time Notification Toast Banner */}
+      {liveBanner && (
+        <div
+          onClick={() => {
+            const url = liveBanner.url || "/dashboard";
+            setLiveBanner(null);
+            router.push(url);
+          }}
+          className="fixed top-20 right-3 left-3 sm:left-auto sm:w-[360px] z-[80] bg-[#151515] text-white rounded-2xl p-3.5 shadow-2xl border border-white/10 flex items-start gap-3 cursor-pointer animate-in fade-in slide-in-from-top-2 duration-200"
+        >
+          <span className="w-8 h-8 rounded-full bg-[#ecdb26] text-[#151515] flex items-center justify-center shrink-0 mt-0.5">
+            <Icon name="bell" size={16} />
+          </span>
+          <div className="min-w-0 flex-1">
+            <b className="block text-[12.5px] font-bold truncate">{liveBanner.title}</b>
+            <span className="block text-[11.5px] text-white/80 line-clamp-2 mt-0.5">
+              {liveBanner.body}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              setLiveBanner(null);
+            }}
+            className="text-white/60 hover:text-white text-xs font-bold px-1"
+            aria-label="Dismiss"
+          >
+            ✕
+          </button>
+        </div>
+      )}
+
       {/* Change Password Modal */}
       {showChpw && (
         <ChpwModal
@@ -734,6 +1233,75 @@ export default function Shell({
             }
           }}
         />
+      )}
+
+      {/* PWA Install Instructions Modal (iOS / fallback) */}
+      {showInstallHelp && (
+        <div
+          className="fixed inset-0 z-[70] bg-black/45 backdrop-blur-[2px] flex items-center justify-center p-4"
+          onClick={(e) => e.target === e.currentTarget && setShowInstallHelp(false)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            className="bg-white rounded-[24px] max-w-md w-full p-6 shadow-2xl border border-[#eae8e0] space-y-4"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <span className="w-10 h-10 rounded-xl bg-[#151515] text-white font-extrabold text-lg grid place-items-center shrink-0">
+                  W
+                </span>
+                <div>
+                  <h3 className="text-[17px] font-bold text-[#151515]">
+                    Install Winera Order Desk
+                  </h3>
+                  <p className="text-xs text-[#76746d]">
+                    Add to your phone or desktop home screen
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowInstallHelp(false)}
+                className="w-8 h-8 rounded-full border border-[#dedcd4] hover:bg-[#f4f3ef] text-[#151515] grid place-items-center font-bold"
+                aria-label="Close"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="space-y-3 text-[13px] text-[#151515]">
+              <div className="p-3.5 rounded-xl bg-[#faf9f6] border border-[#eae8e0] space-y-1">
+                <b className="block text-xs uppercase tracking-wider text-[#76746d]">
+                  Android / Chrome
+                </b>
+                <p>
+                  Tap the browser menu <b>⋮</b> (top right) and select{" "}
+                  <b>Install app</b> or <b>Add to Home screen</b>.
+                </p>
+              </div>
+              <div className="p-3.5 rounded-xl bg-[#faf9f6] border border-[#eae8e0] space-y-1">
+                <b className="block text-xs uppercase tracking-wider text-[#76746d]">
+                  iPhone / iPad (Safari)
+                </b>
+                <p>
+                  Tap the <b>Share</b> button at the bottom, scroll down, and tap{" "}
+                  <b>Add to Home Screen</b>.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex justify-end pt-1">
+              <button
+                type="button"
+                onClick={() => setShowInstallHelp(false)}
+                className="px-5 py-2 rounded-full bg-[#151515] text-white text-xs font-semibold hover:bg-black"
+              >
+                Got it
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </>
   );

@@ -349,7 +349,7 @@ export default function OrderModal({
                 </label>
 
                 <label className="flex flex-col gap-1.5 text-[12.5px] font-bold text-[#6f6e69]">
-                  <span>Phone</span>
+                  <span>Mobile number</span>
                   <input
                     id="of-phone"
                     type="tel"

@@ -419,8 +419,57 @@
 }
 
 @media (max-width: 767px) {
+  .export-page .phead {
+    gap: 14px;
+    margin-bottom: 16px;
+  }
+  .export-page .phead h1 {
+    font-size: 26px;
+  }
+  .export-page .ph-l {
+    flex: 1 1 100%;
+    max-width: 100%;
+  }
+  .export-page .frow {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    width: 100%;
+    padding-bottom: 2px;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .export-page .frow::-webkit-scrollbar {
+    display: none;
+  }
+  .export-page .frow .pill {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+  .export-page .stats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+    width: 100%;
+    background: #ffffff;
+    border: 1px solid #e5e4de;
+    border-radius: 16px;
+    padding: 12px 14px;
+  }
+  .export-page .stat span {
+    font-size: 10.5px;
+  }
+  .export-page .stat b {
+    font-size: 24px;
+  }
+  .export-page .exgrid > *,
+  .export-page .card,
+  .export-page .f {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .export-page .g2,
   .export-page .g3 {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .export-page .cbx-grid,
   .export-page .cbx-grid.tight {
@@ -429,8 +478,5 @@
   .export-page .card {
     border-radius: 18px;
     padding: 16px;
-  }
-  .export-page .phead h1 {
-    font-size: 26px;
   }
 }

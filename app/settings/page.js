@@ -422,7 +422,8 @@ function SettingsPageContent() {
           <span className="eyebrow">Setup</span>
           <h1>Settings</h1>
           <div className="frow">
-            {isAdmin && (
+            <div className="settings-tabs-scroll">
+              {isAdmin && (
               <button
                 type="button"
                 className={`btn ${subTab === "users" ? "on" : ""}`}
@@ -464,18 +465,19 @@ function SettingsPageContent() {
             >
               Company
             </button>
-            {isAdmin && (
-              <button
-                type="button"
-                className={`btn ${subTab === "backup" ? "on" : ""}`}
-                onClick={() => {
-                  setSubTab("backup");
-                  if (typeof window !== "undefined") window.location.hash = "#setup-backup";
-                }}
-              >
-                Backup
-              </button>
-            )}
+              {isAdmin && (
+                <button
+                  type="button"
+                  className={`btn ${subTab === "backup" ? "on" : ""}`}
+                  onClick={() => {
+                    setSubTab("backup");
+                    if (typeof window !== "undefined") window.location.hash = "#setup-backup";
+                  }}
+                >
+                  Backup
+                </button>
+              )}
+            </div>
 
             <span className="vr"></span>
 

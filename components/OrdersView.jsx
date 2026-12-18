@@ -149,101 +149,105 @@ export default function OrdersView({
           <span className="eyebrow">Order tracking</span>
           <h1>Project Pipeline</h1>
           <div className="frow">
-            {tabs.map(([k, label]) => {
-              const count = all.filter((x) => inTab(x, k)).length;
-              const isAlert = k === "od" && count > 0 && activeTab !== k;
-              return (
-                <button
-                  key={k}
-                  type="button"
-                  className={`pill ${activeTab === k ? "on" : ""} ${
-                    isAlert ? "alert" : ""
-                  }`}
-                  onClick={() => setActiveTab(k)}
-                >
-                  {label}
-                  <span className="cnt">{count}</span>
-                </button>
-              );
-            })}
+            <div className="tabs-scroll">
+              {tabs.map(([k, label]) => {
+                const count = all.filter((x) => inTab(x, k)).length;
+                const isAlert = k === "od" && count > 0 && activeTab !== k;
+                return (
+                  <button
+                    key={k}
+                    type="button"
+                    className={`pill ${activeTab === k ? "on" : ""} ${
+                      isAlert ? "alert" : ""
+                    }`}
+                    onClick={() => setActiveTab(k)}
+                  >
+                    {label}
+                    <span className="cnt">{count}</span>
+                  </button>
+                );
+              })}
+            </div>
 
             <span className="vr" />
 
-            {/* View Mode Toggle */}
-            <button
-              type="button"
-              className="circ"
-              aria-pressed={vmode === "board"}
-              title="Board view"
-              onClick={() => setVmode("board")}
-              style={{
-                background: vmode === "board" ? "var(--ink)" : undefined,
-                color: vmode === "board" ? "#fff" : undefined,
-              }}
-            >
-              <Icon name="board" size={17} />
-            </button>
-            <button
-              type="button"
-              className="circ"
-              aria-pressed={vmode === "list"}
-              title="List view"
-              onClick={() => setVmode("list")}
-              style={{
-                background: vmode === "list" ? "var(--ink)" : undefined,
-                color: vmode === "list" ? "#fff" : undefined,
-              }}
-            >
-              <Icon name="list" size={17} />
-            </button>
-
-            {/* Search Input */}
-            <label className="searchp">
-              <Icon name="search" size={16} />
-              <input
-                id="q"
-                type="search"
-                placeholder="Search projects"
-                value={searchQuery}
-                onChange={(e) =>
-                  setSearchQuery ? setSearchQuery(e.target.value) : null
-                }
-                aria-label="Search projects"
-              />
-            </label>
-
-            {/* Step Filter (in list view) */}
-            {vmode === "list" && (
-              <LuxuryDropdown
-                id="fstep"
-                variant="pill"
-                ariaLabel="Filter by step"
-                value={stageFilter}
-                onChange={(val) =>
-                  setStageFilter ? setStageFilter(Number(val)) : null
-                }
-                options={[
-                  { value: -1, label: "Any step" },
-                  ...STAGES.map((g, i) => ({
-                    value: i,
-                    label: `Step ${i + 1}: ${g.s}`,
-                    sub: g.team,
-                  })),
-                ]}
-              />
-            )}
-
-            {/* New Project Button */}
-            {canCreate && (
+            <div className="tools-row">
+              {/* View Mode Toggle */}
               <button
                 type="button"
-                className="btn dark"
-                onClick={onNewOrder}
+                className="circ"
+                aria-pressed={vmode === "board"}
+                title="Board view"
+                onClick={() => setVmode("board")}
+                style={{
+                  background: vmode === "board" ? "var(--ink)" : undefined,
+                  color: vmode === "board" ? "#fff" : undefined,
+                }}
               >
-                <Icon name="plus" size={16} />
-                New project
+                <Icon name="board" size={17} />
               </button>
-            )}
+              <button
+                type="button"
+                className="circ"
+                aria-pressed={vmode === "list"}
+                title="List view"
+                onClick={() => setVmode("list")}
+                style={{
+                  background: vmode === "list" ? "var(--ink)" : undefined,
+                  color: vmode === "list" ? "#fff" : undefined,
+                }}
+              >
+                <Icon name="list" size={17} />
+              </button>
+
+              {/* Search Input */}
+              <label className="searchp">
+                <Icon name="search" size={16} />
+                <input
+                  id="q"
+                  type="search"
+                  placeholder="Search projects"
+                  value={searchQuery}
+                  onChange={(e) =>
+                    setSearchQuery ? setSearchQuery(e.target.value) : null
+                  }
+                  aria-label="Search projects"
+                />
+              </label>
+
+              {/* Step Filter (in list view) */}
+              {vmode === "list" && (
+                <LuxuryDropdown
+                  id="fstep"
+                  variant="pill"
+                  ariaLabel="Filter by step"
+                  value={stageFilter}
+                  onChange={(val) =>
+                    setStageFilter ? setStageFilter(Number(val)) : null
+                  }
+                  options={[
+                    { value: -1, label: "Any step" },
+                    ...STAGES.map((g, i) => ({
+                      value: i,
+                      label: `Step ${i + 1}: ${g.s}`,
+                      sub: g.team,
+                    })),
+                  ]}
+                />
+              )}
+
+              {/* New Project Button */}
+              {canCreate && (
+                <button
+                  type="button"
+                  className="btn dark"
+                  onClick={onNewOrder}
+                >
+                  <Icon name="plus" size={16} />
+                  New project
+                </button>
+              )}
+            </div>
           </div>
         </div>
 

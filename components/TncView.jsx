@@ -124,7 +124,7 @@ export default function TncView({
               <dt>Address</dt>
               <dd>{co.address || "—"}</dd>
 
-              <dt>Phone</dt>
+              <dt>Mobile number</dt>
               <dd>{co.phone || "—"}</dd>
 
               <dt>Website</dt>

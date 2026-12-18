@@ -25,7 +25,18 @@ export default function StageModal({
   const [fields, setFields] = useState(() => {
     const init = {};
     g.f.forEach((fl) => {
-      init[fl.k] = existingFields[fl.k] != null ? existingFields[fl.k] : "";
+      const raw = existingFields[fl.k];
+      if (fl.multi) {
+        if (Array.isArray(raw) && raw.length > 0) {
+          init[fl.k] = raw;
+        } else if (typeof raw === "string" && raw.trim()) {
+          init[fl.k] = raw.split(",").map((s) => s.trim()).filter(Boolean);
+        } else {
+          init[fl.k] = [""];
+        }
+      } else {
+        init[fl.k] = raw != null ? raw : "";
+      }
     });
     return init;
   });
@@ -42,7 +53,10 @@ export default function StageModal({
     setSubmitting(true);
     const cleanedFields = {};
     g.f.forEach((fl) => {
-      if (fl.n) {
+      if (fl.multi) {
+        const arr = Array.isArray(fields[fl.k]) ? fields[fl.k] : [fields[fl.k]];
+        cleanedFields[fl.k] = arr.map((x) => String(x || "").trim()).filter(Boolean);
+      } else if (fl.n) {
         cleanedFields[fl.k] = num(fields[fl.k]);
       } else {
         cleanedFields[fl.k] = fields[fl.k];
@@ -90,10 +104,63 @@ export default function StageModal({
             <div className="g2">
               {g.f.map((fl) => {
                 const val = fields[fl.k] != null ? fields[fl.k] : "";
+                const fieldLabel =
+                  stageKey === "warehouse" && fl.k === "location" && fields.arrivedAt === "On site"
+                    ? "Site location"
+                    : fl.l;
+
+                if (fl.multi) {
+                  const list = Array.isArray(val) && val.length > 0 ? val : [""];
+                  return (
+                    <div key={fl.k} className="f" style={{ gridColumn: "1 / -1" }}>
+                      <span>
+                        {fieldLabel}
+                        {fl.i ? <em className="text-slate-400 not-italic font-normal"> · internal</em> : null}
+                      </span>
+                      <div className="space-y-2 mt-1">
+                        {list.map((item, i) => (
+                          <div key={i} className="flex items-center gap-2">
+                            <input
+                              type="text"
+                              placeholder={`Vehicle ${i + 1} (e.g. GJ05AB1234)`}
+                              value={item}
+                              onChange={(e) => {
+                                const next = [...list];
+                                next[i] = e.target.value;
+                                setFields({ ...fields, [fl.k]: next });
+                              }}
+                            />
+                            {list.length > 1 && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const next = list.filter((_, idx) => idx !== i);
+                                  setFields({ ...fields, [fl.k]: next.length ? next : [""] });
+                                }}
+                                className="px-2.5 py-2 rounded-lg border border-slate-200 hover:bg-rose-50 text-rose-600 text-xs font-bold shrink-0"
+                                title="Remove vehicle"
+                              >
+                                ✕
+                              </button>
+                            )}
+                          </div>
+                        ))}
+                        <button
+                          type="button"
+                          onClick={() => setFields({ ...fields, [fl.k]: [...list, ""] })}
+                          className="btn text-xs"
+                        >
+                          + Add vehicle
+                        </button>
+                      </div>
+                    </div>
+                  );
+                }
+
                 return (
                   <label key={fl.k} className="f">
                     <span>
-                      {fl.l}
+                      {fieldLabel}
                       {fl.i ? <em className="text-slate-400 not-italic font-normal"> · internal</em> : null}
                     </span>
                     {fl.o ? (

@@ -305,16 +305,16 @@ export default function DashboardPage() {
               {fullDateSubtitle}
             </span>
             <div className="flex flex-wrap items-center justify-between gap-4">
-              <h1 className="text-3xl font-extrabold tracking-tight text-slate-900">
+              <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900">
                 Dashboard
               </h1>
-              <div className="flex items-center gap-2.5">
+              <div className="flex flex-nowrap items-center gap-1.5 sm:gap-2.5 w-full sm:w-auto">
                 {auth.tabOk("projects") && (
                   <Link
                     href="/projects"
-                    className="inline-flex items-center gap-2 h-9 px-4 rounded-full border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 shadow-sm transition-all"
+                    className="inline-flex items-center justify-center gap-1 sm:gap-2 h-8 sm:h-9 px-2.5 sm:px-4 rounded-full border border-slate-300 bg-white hover:bg-slate-50 text-[11px] sm:text-xs font-semibold text-slate-700 shadow-sm transition-all whitespace-nowrap flex-1 sm:flex-none"
                   >
-                    <Icon name="board" size={15} /> Open pipeline
+                    <Icon name="board" size={14} /> Open pipeline
                   </Link>
                 )}
                 {auth.can("createProject") && (
@@ -327,9 +327,9 @@ export default function DashboardPage() {
                       }
                       setOrderModal(true);
                     }}
-                    className="inline-flex items-center gap-1.5 h-9 px-4 rounded-full bg-slate-900 hover:bg-slate-800 text-xs font-semibold text-white shadow-sm transition-all"
+                    className="inline-flex items-center justify-center gap-1 sm:gap-1.5 h-8 sm:h-9 px-2.5 sm:px-4 rounded-full bg-slate-900 hover:bg-slate-800 text-[11px] sm:text-xs font-semibold text-white shadow-sm transition-all whitespace-nowrap flex-1 sm:flex-none"
                   >
-                    <Icon name="plus" size={15} /> New project
+                    <Icon name="plus" size={14} /> New project
                   </button>
                 )}
                 {auth.can("addTasks") && (
@@ -342,9 +342,9 @@ export default function DashboardPage() {
                       }
                       setTaskModal(true);
                     }}
-                    className="inline-flex items-center gap-2 h-9 px-4 rounded-full border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 shadow-sm transition-all"
+                    className="inline-flex items-center justify-center gap-1 sm:gap-2 h-8 sm:h-9 px-2.5 sm:px-4 rounded-full border border-slate-300 bg-white hover:bg-slate-50 text-[11px] sm:text-xs font-semibold text-slate-700 shadow-sm transition-all whitespace-nowrap flex-1 sm:flex-none"
                   >
-                    <Icon name="task" size={15} /> Add task
+                    <Icon name="task" size={14} /> Add task
                   </button>
                 )}
               </div>
@@ -352,29 +352,32 @@ export default function DashboardPage() {
           </div>
 
           {/* 5 Top Metric Cards */}
-          <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-3.5">
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-3.5">
             {/* 1. Open projects (Hero) */}
-            <div className="bg-[#ecdb26] rounded-[22px] p-5 flex flex-col justify-between min-h-[148px] shadow-sm">
+            <Link
+              href="/projects?tab=open"
+              className="col-span-2 md:col-span-1 bg-[#ecdb26] hover:bg-[#e4d31e] rounded-[22px] p-4 sm:p-5 flex flex-col justify-between min-h-[124px] sm:min-h-[148px] shadow-sm hover:shadow-md transition-all"
+            >
               <span className="text-xs font-bold text-slate-900">
                 Open projects
               </span>
-              <div className="text-6xl font-extrabold tracking-tight text-slate-950 font-sans my-1">
+              <div className="text-5xl sm:text-6xl font-extrabold tracking-tight text-slate-950 font-sans my-1">
                 {open.length}
               </div>
               <div className="text-xs font-medium text-slate-800">
                 {nOd} delayed · {due7.length} steps due in 7 days
               </div>
-            </div>
+            </Link>
 
             {/* 2. Delayed */}
             <Link
               href="/projects?tab=od"
-              className="bg-white rounded-[22px] p-5 border border-slate-200/80 shadow-sm flex flex-col justify-between min-h-[148px] hover:shadow-md transition-shadow"
+              className="bg-white rounded-[22px] p-4 sm:p-5 border border-slate-200/80 shadow-sm flex flex-col justify-between min-h-[124px] sm:min-h-[148px] hover:shadow-md transition-shadow"
             >
               <span className="text-xs font-bold text-slate-500">
                 Delayed
               </span>
-              <div className="text-4xl font-extrabold text-rose-500 tracking-tight my-1">
+              <div className="text-3xl sm:text-4xl font-extrabold text-rose-500 tracking-tight my-1">
                 {nOd}
               </div>
               <div className="text-xs text-slate-500">
@@ -383,27 +386,35 @@ export default function DashboardPage() {
             </Link>
 
             {/* 3. Due in 7 days */}
-            <div className="bg-white rounded-[22px] p-5 border border-slate-200/80 shadow-sm flex flex-col justify-between min-h-[148px]">
+            <button
+              type="button"
+              onClick={() =>
+                document
+                  .getElementById("due-in-7-days")
+                  ?.scrollIntoView({ behavior: "smooth", block: "start" })
+              }
+              className="bg-white rounded-[22px] p-4 sm:p-5 border border-slate-200/80 shadow-sm flex flex-col justify-between min-h-[124px] sm:min-h-[148px] hover:shadow-md transition-shadow text-left cursor-pointer"
+            >
               <span className="text-xs font-bold text-slate-500">
                 Due in 7 days
               </span>
-              <div className="text-4xl font-extrabold text-slate-900 tracking-tight my-1">
+              <div className="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight my-1">
                 {due7.length}
               </div>
               <div className="text-xs text-slate-500">
                 current steps
               </div>
-            </div>
+            </button>
 
             {/* 4. Steps on time */}
             <Link
               href="/performance"
-              className="bg-white rounded-[22px] p-5 border border-slate-200/80 shadow-sm flex flex-col justify-between min-h-[148px] hover:shadow-md transition-shadow"
+              className="bg-white rounded-[22px] p-4 sm:p-5 border border-slate-200/80 shadow-sm flex flex-col justify-between min-h-[124px] sm:min-h-[148px] hover:shadow-md transition-shadow"
             >
               <span className="text-xs font-bold text-slate-500">
                 Steps on time
               </span>
-              <div className="text-4xl font-extrabold text-amber-600 tracking-tight my-1">
+              <div className="text-3xl sm:text-4xl font-extrabold text-amber-600 tracking-tight my-1">
                 {pct == null ? "—" : `${pct}%`}
               </div>
               <div className="text-xs text-slate-500">
@@ -412,17 +423,20 @@ export default function DashboardPage() {
             </Link>
 
             {/* 5. Handed over */}
-            <div className="bg-white rounded-[22px] p-5 border border-slate-200/80 shadow-sm flex flex-col justify-between min-h-[148px]">
+            <Link
+              href="/projects?tab=fin"
+              className="bg-white rounded-[22px] p-4 sm:p-5 border border-slate-200/80 shadow-sm flex flex-col justify-between min-h-[124px] sm:min-h-[148px] hover:shadow-md transition-shadow"
+            >
               <span className="text-xs font-bold text-slate-500">
                 Handed over
               </span>
-              <div className="text-4xl font-extrabold text-emerald-600 tracking-tight my-1">
+              <div className="text-3xl sm:text-4xl font-extrabold text-emerald-600 tracking-tight my-1">
                 {finM}
               </div>
               <div className="text-xs text-slate-500">
                 this month
               </div>
-            </div>
+            </Link>
           </div>
 
           {/* Section: Today to check · Monday, 30 Nov */}
@@ -508,7 +522,7 @@ export default function DashboardPage() {
                       <span className="font-mono text-slate-400 w-5 text-right font-semibold">
                         {pad(i + 1)}
                       </span>
-                      <span className="w-24 truncate text-slate-800 group-hover:text-slate-950 font-semibold">
+                      <span className="w-20 sm:w-24 truncate text-slate-800 group-hover:text-slate-950 font-semibold">
                         {g.s}
                       </span>
                       <div className="flex-1 h-3.5 bg-slate-100/80 rounded-sm overflow-hidden flex items-center">
@@ -549,7 +563,7 @@ export default function DashboardPage() {
                       key={row.team}
                       className="flex items-center gap-3 py-1 px-1.5 text-xs font-medium"
                     >
-                      <span className="w-24 truncate text-slate-800 font-semibold">
+                      <span className="w-20 sm:w-24 truncate text-slate-800 font-semibold">
                         {row.team}
                       </span>
                       <div className="flex-1 h-3.5 bg-slate-100/80 rounded-sm overflow-hidden flex items-center">
@@ -560,7 +574,7 @@ export default function DashboardPage() {
                           />
                         )}
                       </div>
-                      <span className="w-28 text-right font-mono text-xs font-bold text-slate-800 whitespace-nowrap">
+                      <span className="w-22 sm:w-28 text-right font-mono text-[11px] sm:text-xs font-bold text-slate-800 whitespace-nowrap">
                         {hasData ? `${row.pct}% · ${row.label}` : "— · No data yet"}
                       </span>
                     </div>
@@ -573,7 +587,10 @@ export default function DashboardPage() {
           {/* Row 3: Steps due in the next 7 days & Delayed projects */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4.5">
             {/* Steps due in next 7 days */}
-            <div className="lg:col-span-7 bg-white rounded-[22px] p-5 border border-slate-200/80 shadow-sm flex flex-col justify-between">
+            <div
+              id="due-in-7-days"
+              className="lg:col-span-7 bg-white rounded-[22px] p-5 border border-slate-200/80 shadow-sm flex flex-col justify-between scroll-mt-6"
+            >
               <div>
                 <div className="flex items-center justify-between pb-3 border-b border-slate-100">
                   <h3 className="text-sm font-extrabold text-slate-900">
