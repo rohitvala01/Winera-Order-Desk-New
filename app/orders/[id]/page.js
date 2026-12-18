@@ -389,6 +389,35 @@ export default function OrderDetailPage() {
       reader.readAsDataURL(file);
     });
 
+  // Upload a single file in 2 MB chunks (works on Vercel 4.5 MB limit & up to 100 MB in MongoDB)
+  const uploadFileInChunks = async (file, fileId) => {
+    const CHUNK_SIZE = 2 * 1024 * 1024;
+    const totalChunks = Math.max(1, Math.ceil(file.size / CHUNK_SIZE));
+    for (let chunkIndex = 0; chunkIndex < totalChunks; chunkIndex++) {
+      const start = chunkIndex * CHUNK_SIZE;
+      const end = Math.min(file.size, start + CHUNK_SIZE);
+      const blob = file.slice(start, end);
+      const fd = new FormData();
+      fd.append("fileId", fileId);
+      fd.append("chunkIndex", String(chunkIndex));
+      fd.append("totalChunks", String(totalChunks));
+      fd.append("name", file.name);
+      fd.append("fileType", file.type || "application/octet-stream");
+      fd.append("size", String(file.size));
+      fd.append("chunk", blob, file.name);
+
+      const res = await fetch("/api/files/upload", {
+        method: "POST",
+        body: fd,
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || "Chunk upload failed");
+      }
+    }
+    return `/api/files/${fileId}`;
+  };
+
   // Handle File Uploads
   const handleUploadFiles = async (stageKey, files) => {
     if (!guardWrite(auth.canSign(stageKey) || auth.can("editProject"), "You don't have permission to upload files.")) return;
@@ -403,14 +432,15 @@ export default function OrderDetailPage() {
           showToast(`${file.name} is larger than 100 MB and was skipped.`);
           continue;
         }
-        const dataUrl = await readFileAsDataUrl(file);
+        const fileId = "f" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+        const fileUrl = await uploadFileInChunks(file, fileId);
         newFiles.push({
-          fileId: "f" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+          fileId,
           stepKey: stageKey,
           name: file.name,
           size: file.size,
           fileType: file.type || "application/octet-stream",
-          data: typeof dataUrl === "string" ? dataUrl : "",
+          data: fileUrl,
           at: new Date().toISOString(),
           by: currentUser.name,
         });
@@ -463,6 +493,9 @@ export default function OrderDetailPage() {
       const data = await res.json();
       if (data.success) {
         setOrder(data.order);
+        if (target?.data && String(target.data).startsWith("/api/files/")) {
+          fetch(`/api/files/${fileId}`, { method: "DELETE" }).catch(() => {});
+        }
         if (target) {
           const logRes = await fetch(`/api/orders/${id}/logs`, {
             method: "POST",
