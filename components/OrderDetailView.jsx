@@ -4,6 +4,7 @@ import { useState, useRef } from "react";
 import Link from "next/link";
 import Icon from "./Icon";
 import LuxuryDropdown from "./LuxuryDropdown";
+import { withBusy } from "@/lib/busy";
 import { STAGES, N, PL, PCOLOR, STATE_LABEL, TEAM_COLOR, NOTE_TYPES } from "@/lib/constants";
 import {
   cur,
@@ -53,6 +54,7 @@ export default function OrderDetailView({
   const [viewStepKey, setViewStepKey] = useState(null);
   const [previewFile, setPreviewFile] = useState(null);
   const [newVehicle, setNewVehicle] = useState("");
+  const [uploadingStep, setUploadingStep] = useState(null);
 
   const openMediaPreview = (file) => {
     if (!file || !file.data) return;
@@ -150,10 +152,16 @@ export default function OrderDetailView({
     }
   };
 
-  const handleFilesSelected = (e) => {
+  const handleFilesSelected = async (e) => {
     const files = e.target.files;
-    if (files && files.length > 0 && onUploadFiles && uploadStepKey) {
-      onUploadFiles(uploadStepKey, files);
+    const key = uploadStepKey;
+    if (files && files.length > 0 && onUploadFiles && key) {
+      setUploadingStep(key);
+      try {
+        await withBusy("Uploading media...", () => onUploadFiles(key, files));
+      } finally {
+        setUploadingStep(null);
+      }
     }
   };
 
@@ -761,11 +769,21 @@ export default function OrderDetailView({
                               {(canSign(g.k) || can("editProject")) && (
                                 <button
                                   type="button"
+                                  disabled={uploadingStep === g.k}
                                   onClick={() => triggerUpload(g.k)}
-                                  className="h-7 px-3 rounded-full bg-white hover:bg-neutral-50 text-[12px] font-semibold text-[#151515] inline-flex items-center gap-1 transition shadow-xs"
+                                  className="h-7 px-3 rounded-full bg-white hover:bg-neutral-50 text-[12px] font-semibold text-[#151515] inline-flex items-center gap-1.5 transition shadow-xs disabled:opacity-65"
                                 >
-                                  <Icon name="upload" size={12} />
-                                  <span>Upload</span>
+                                  {uploadingStep === g.k ? (
+                                    <>
+                                      <span className="w-3 h-3 rounded-full border-2 border-black/20 border-t-black animate-spin" />
+                                      <span>Uploading...</span>
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Icon name="upload" size={12} />
+                                      <span>Upload</span>
+                                    </>
+                                  )}
                                 </button>
                               )}
                             </div>
@@ -939,11 +957,21 @@ export default function OrderDetailView({
                               {(canSign(g.k) || can("editProject")) && (
                                 <button
                                   type="button"
+                                  disabled={uploadingStep === g.k}
                                   onClick={() => triggerUpload(g.k)}
-                                  className="h-7 px-3 rounded-full border border-[#dedcd4] bg-white hover:bg-[#f4f3ef] text-[12px] font-semibold text-[#151515] inline-flex items-center gap-1 transition"
+                                  className="h-7 px-3 rounded-full border border-[#dedcd4] bg-white hover:bg-[#f4f3ef] text-[12px] font-semibold text-[#151515] inline-flex items-center gap-1.5 transition disabled:opacity-65"
                                 >
-                                  <Icon name="upload" size={12} />
-                                  <span>Upload</span>
+                                  {uploadingStep === g.k ? (
+                                    <>
+                                      <span className="w-3 h-3 rounded-full border-2 border-black/20 border-t-black animate-spin" />
+                                      <span>Uploading...</span>
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Icon name="upload" size={12} />
+                                      <span>Upload</span>
+                                    </>
+                                  )}
                                 </button>
                               )}
                             </div>
@@ -1763,11 +1791,21 @@ export default function OrderDetailView({
                     {(canSign(vg.k) || can("editProject")) && (
                       <button
                         type="button"
+                        disabled={uploadingStep === vg.k}
                         onClick={() => triggerUpload(vg.k)}
-                        className="h-7 px-3 rounded-full border border-[#dedcd4] bg-white hover:bg-[#f4f3ef] text-[12px] font-semibold text-[#151515] inline-flex items-center gap-1 transition"
+                        className="h-7 px-3 rounded-full border border-[#dedcd4] bg-white hover:bg-[#f4f3ef] text-[12px] font-semibold text-[#151515] inline-flex items-center gap-1.5 transition disabled:opacity-65"
                       >
-                        <Icon name="upload" size={12} />
-                        <span>Upload</span>
+                        {uploadingStep === vg.k ? (
+                          <>
+                            <span className="w-3 h-3 rounded-full border-2 border-black/20 border-t-black animate-spin" />
+                            <span>Uploading...</span>
+                          </>
+                        ) : (
+                          <>
+                            <Icon name="upload" size={12} />
+                            <span>Upload</span>
+                          </>
+                        )}
                       </button>
                     )}
                   </div>

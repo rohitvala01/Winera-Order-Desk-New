@@ -13,6 +13,7 @@ import {
   requestNotificationPermission,
   showNativeNotification,
 } from "@/lib/notify";
+import { subscribeBusy, startBusy } from "@/lib/busy";
 import {
   useAuth,
   isOrderVisible,
@@ -55,6 +56,7 @@ export default function Shell({
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [notifPerm, setNotifPerm] = useState("default");
   const [liveBanner, setLiveBanner] = useState(null);
+  const [busyState, setBusyState] = useState({ busy: false, label: "" });
   const seenIdsRef = useRef(new Set());
   const readIdsRef = useRef(new Set());
   const dismissedIdsRef = useRef(new Set());
@@ -64,6 +66,26 @@ export default function Shell({
   useEffect(() => {
     setMobileMenuOpen(false);
   }, [pathname]);
+
+  useEffect(() => {
+    const unsub = subscribeBusy(setBusyState);
+    if (typeof window !== "undefined" && !window.__wineraFetchPatched) {
+      window.__wineraFetchPatched = true;
+      const origFetch = window.fetch.bind(window);
+      window.fetch = async (input, init) => {
+        const method = String((init && init.method) || (input && input.method) || "GET").toUpperCase();
+        const url = typeof input === "string" ? input : (input && input.url) || "";
+        const isMutation = method !== "GET" && method !== "HEAD" && !url.includes("/api/notifications");
+        const stop = isMutation ? startBusy("Processing...") : null;
+        try {
+          return await origFetch(input, init);
+        } finally {
+          if (stop) stop();
+        }
+      };
+    }
+    return unsub;
+  }, []);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -440,6 +462,23 @@ export default function Shell({
 
   return (
     <>
+      {/* Global Top Progress Bar & Processing Pill */}
+      {busyState.busy && (
+        <>
+          <div className="fixed top-0 left-0 right-0 h-[3px] z-[100] bg-slate-200 overflow-hidden">
+            <div className="h-full w-1/2 bg-[#151515] animate-pulse rounded-r-full" />
+          </div>
+          <div
+            role="status"
+            aria-live="polite"
+            className="fixed bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 z-[95] px-4 py-2 rounded-full bg-[#151515] text-white text-xs font-semibold shadow-xl border border-white/10 flex items-center gap-2.5"
+          >
+            <span className="w-3.5 h-3.5 rounded-full border-2 border-white/30 border-t-white animate-spin shrink-0" />
+            <span>{busyState.label || "Processing..."}</span>
+          </div>
+        </>
+      )}
+
       {/* Top Header */}
       <header className="top">
         <button
